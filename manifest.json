@@ -1,0 +1,10 @@
+{
+  "name": "多組計時器",
+  "short_name": "計時器",
+  "start_url": "/timer-app/",
+  "scope": "/timer-app/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "icons": []
+}
