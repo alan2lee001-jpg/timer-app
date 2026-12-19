@@ -1,8 +1,11 @@
-const CACHE_NAME = 'timer-app-v1';
+const CACHE_NAME = 'timer-app-v4';
 const ASSETS = [
   '/timer-app/',
   '/timer-app/index.html',
-  '/timer-app/manifest.json'
+  '/timer-app/manifest.json',
+  '/timer-app/sw.js',
+  '/timer-app/icon-512.png',
+  '/timer-app/%E9%9B%99%E6%88%AA%E9%BE%8D.MP3'
 ];
 
 self.addEventListener('install', (event) => {
@@ -22,7 +25,6 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
   event.respondWith(
     caches.match(event.request).then((cached) => cached || fetch(event.request))
   );
