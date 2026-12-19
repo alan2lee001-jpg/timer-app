@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>多組倒數計時器</title>
+    <link rel="manifest" href="/timer-app/manifest.json">
     <!-- 引入 Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- 引入等寬數字字體與繁體中文字體 -->
@@ -1926,6 +1927,12 @@
             unitDigitBuffer = '';
             renderAll();
         };
-    </script>
+    </script><script>
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', () => {
+      navigator.serviceWorker.register('/timer-app/sw.js');
+    });
+  }
+</script>
 </body>
 </html>
