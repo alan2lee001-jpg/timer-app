@@ -1,0 +1,2426 @@
+<!DOCTYPE html>
+<html lang="zh-TW" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#09090b">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="時鐘鬧鐘">
+    <meta name="application-name" content="多組倒數計時器 APP">
+    <title>多組倒數計時器與鬧鐘 APP v2.05</title>
+    <link id="dynamic-favicon" rel="icon" type="image/svg+xml" href="">
+    <link id="dynamic-apple-icon" rel="apple-touch-icon" href="">
+    <link id="dynamic-manifest" rel="manifest" href="">
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Monospace & Traditional Chinese Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Lock horizontal width and allow smooth vertical scrolling only */
+        html, body {
+            max-width: 100%;
+            width: 100%;
+            overflow-x: hidden;
+            overflow-y: auto;
+            touch-action: pan-y;
+            -webkit-text-size-adjust: 100%;
+        }
+
+        .app-layout {
+            display: flex;
+            flex-direction: column;
+            gap: 0.875rem;
+            width: 100%;
+            max-width: 100%;
+        }
+
+        /* Responsive card grid: 1 col portrait mobile, 2 cols landscape/tablet, 3 cols desktop */
+        .timers-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 0.625rem;
+            width: 100%;
+        }
+
+        @media (orientation: landscape) and (min-width: 560px), (min-width: 768px) {
+            .timers-grid {
+                grid-template-columns: repeat(2, minmax(0, 1fr));
+                gap: 0.75rem;
+            }
+        }
+
+        @media (min-width: 1024px) {
+            .timers-grid {
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+            }
+        }
+
+        .numpad-btn, .unit-box {
+            touch-action: manipulation;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+        .numpad-btn:active {
+            transform: scale(0.96);
+        }
+
+        /* Alarm pulse animation */
+        @keyframes alarmPulse {
+            0%, 100% {
+                border-color: #ef4444;
+                background-color: rgba(127, 29, 29, 0.42);
+            }
+            50% {
+                border-color: #f87171;
+                background-color: rgba(24, 24, 27, 0.92);
+            }
+        }
+        .alarm-active {
+            animation: alarmPulse 0.85s infinite ease-in-out;
+        }
+
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+    </style>
+</head>
+<body class="bg-zinc-950 text-zinc-100 min-h-screen flex flex-col antialiased selection:bg-blue-500 selection:text-white">
+
+    <!-- Live Clock & 3x Tab Switcher Bar -->
+    <div class="bg-zinc-900/95 border-b border-zinc-800/90 w-full">
+        <div class="max-w-6xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center gap-3 sm:gap-5">
+            <!-- Live Clock -->
+            <div id="live-clock-display" class="font-mono text-5xl sm:text-8xl font-bold text-emerald-400 tabular-nums tracking-wide leading-none shrink-0">
+                --:--:--
+            </div>
+
+            <!-- Mobile 2-Cell-Wide (2格) Live-Clock App Icon Tile -->
+            <button type="button" id="mobile-clock-tile" onclick="openInstallShortcutHint()" title="2格桌面時鐘 APP 圖示（點擊安裝或查看加入主畫面說明）" class="md:hidden col-span-2 w-full sm:w-auto min-w-[188px] flex-1 max-w-[300px] rounded-2xl bg-zinc-950/95 border-2 border-emerald-500/60 hover:border-emerald-400 px-3.5 py-2.5 flex items-center justify-between gap-3 shadow-lg transition-colors">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-400/40 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <polyline points="12 7 12 12 15.5 14"></polyline>
+                        </svg>
+                    </span>
+                    <div class="text-left leading-tight min-w-0">
+                        <div class="text-[11px] font-bold text-emerald-300 truncate">APP · 2格時鐘</div>
+                        <div id="mobile-tile-status" class="text-[10px] text-zinc-400 truncate">背景守護待命</div>
+                    </div>
+                </div>
+                <div id="mobile-tile-hm" class="font-mono text-2xl font-bold text-emerald-400 tabular-nums shrink-0">--:--</div>
+            </button>
+
+            <!-- 3x Scaled Tab Switcher immediately after Live Clock -->
+            <div class="flex items-center bg-zinc-950/90 border-2 border-zinc-800 rounded-2xl p-1.5 gap-1.5 shrink-0 shadow-lg" role="tablist" aria-label="功能分頁">
+                <button type="button" id="tab-btn-timer" role="tab" aria-selected="true" onclick="switchTab('timer')" class="px-6 sm:px-8 py-3.5 sm:py-5 rounded-2xl text-xl sm:text-3xl font-bold bg-blue-600 text-white leading-none transition-colors">
+                    倒數計時
+                </button>
+                <button type="button" id="tab-btn-alarm" role="tab" aria-selected="false" onclick="switchTab('alarm')" class="px-6 sm:px-8 py-3.5 sm:py-5 rounded-2xl text-xl sm:text-3xl font-bold text-zinc-400 hover:text-zinc-200 leading-none transition-colors inline-flex items-center gap-2.5">
+                    <span>鬧鐘設定</span>
+                    <span id="alarm-tab-badge" class="font-mono text-base sm:text-xl px-3 py-1 rounded-xl bg-zinc-800 text-zinc-200">0</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Saved Presets Bar -->
+        <div id="saved-presets-bar" class="max-w-6xl mx-auto px-3 sm:px-5 pb-2 pt-1 border-t border-zinc-800/60">
+            <div class="flex items-center justify-between gap-2 mb-1">
+                <span class="text-[11px] font-medium text-zinc-400">已儲存時間與備註（點擊一鍵套用至已選計時器）</span>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" onclick="clearAllPresets()" class="px-2 py-0.5 rounded bg-zinc-800 hover:bg-red-950/70 border border-zinc-700 hover:border-red-800 text-[11px] text-zinc-400 hover:text-red-300 transition-colors">
+                        全部清除
+                    </button>
+                    <span id="preset-count" class="font-mono text-[11px] text-zinc-500">0 組</span>
+                </div>
+            </div>
+            <div id="saved-presets-list" class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto no-scrollbar"></div>
+        </div>
+    </div>
+
+    <!-- Sticky Navigation, Version, Date & Actions -->
+    <header class="sticky top-0 z-30 bg-zinc-950/90 backdrop-blur-md border-b border-zinc-800/80 w-full">
+        <div class="max-w-6xl mx-auto px-3 sm:px-5 py-2 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2 min-w-0">
+                <span class="w-2.5 h-2.5 rounded-full bg-blue-500 shrink-0"></span>
+                <h1 class="text-sm sm:text-base font-bold tracking-tight text-zinc-100 truncate">倒數計時器 APP</h1>
+                <span class="font-mono text-[11px] font-semibold px-1.5 py-0.5 rounded bg-zinc-800/90 border border-zinc-700/80 text-zinc-300 shrink-0">v2.05</span>
+                <!-- Today's date immediately after v2.05 badge -->
+                <span id="live-date-display" class="font-mono text-xs text-emerald-400/90 px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-800 shrink-0">----/--/-- (-)</span>
+                <span id="timer-count" class="font-mono text-xs font-semibold px-2 py-0.5 rounded-md bg-zinc-900 border border-zinc-800 text-zinc-400 shrink-0">1/20</span>
+            </div>
+
+            <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button id="install-app-btn" onclick="openInstallShortcutHint()" title="安裝為手機 / 桌面 APP" class="px-2.5 py-1.5 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/50 text-xs font-semibold text-emerald-300 transition-colors">
+                    安裝 APP
+                </button>
+                <button id="multi-select-btn" onclick="toggleMultiSelectMode()" title="開啟多選以同時設定多組時間" class="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 transition-colors">
+                    多選
+                </button>
+
+                <button id="select-all-btn" onclick="selectAllTimers()" title="選取全部計時器同時設定" class="px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs font-semibold text-zinc-300 transition-colors">
+                    全選
+                </button>
+
+                <button id="mute-btn" onclick="toggleMute()" title="切換提示音效" class="p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 transition-colors">
+                    <svg id="icon-sound-on" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-blue-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+                        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+                    </svg>
+                    <svg id="icon-sound-off" xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-zinc-500 hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+                        <line x1="23" y1="9" x2="17" y2="15"></line>
+                        <line x1="17" y1="9" x2="23" y2="15"></line>
+                    </svg>
+                </button>
+
+                <button id="add-timer-btn" onclick="addAlarmTimer()" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 active:bg-blue-700 disabled:bg-zinc-900 disabled:text-zinc-600 disabled:border disabled:border-zinc-800 disabled:cursor-not-allowed text-white font-semibold text-xs sm:text-sm transition-colors">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="13" r="8"></circle>
+                        <path d="M12 9v4l2 2"></path>
+                        <path d="M5 3 2 6"></path>
+                        <path d="m22 6-3-3"></path>
+                    </svg>
+                    <span>新增鬧鐘</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 pointer-events-none w-max max-w-[92vw]"></div>
+
+    <!-- Main Content -->
+    <main class="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-5 pt-3 pb-8 flex flex-col">
+        <div class="app-layout">
+
+            <!-- Tab 1: Multi-group Countdown Timers -->
+            <div id="tab-panel-timer" class="flex flex-col gap-3.5 w-full min-w-0">
+                <section aria-label="計時器列表" class="w-full min-w-0">
+                    <div class="flex items-center justify-between gap-2 mb-2 px-0.5">
+                        <span id="selection-summary" class="text-[11px] sm:text-xs text-zinc-400 truncate">點擊卡片選取，或用「多選 / 全選」同時設定</span>
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <button type="button" onclick="startAllIdleTimers()" class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-blue-950/60 border border-zinc-800 hover:border-blue-700/60 text-[11px] font-semibold text-blue-400 transition-colors">
+                                全部開始
+                            </button>
+                            <button type="button" onclick="pauseAllRunningTimers()" class="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-amber-950/60 border border-zinc-800 hover:border-amber-700/60 text-[11px] font-semibold text-amber-400 transition-colors">
+                                全部暫停
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="timers-list" class="timers-grid max-h-[50vh] sm:max-h-[54vh] overflow-y-auto pr-0.5"></div>
+                </section>
+
+                <!-- 4-Field Unit Selector & Numpad -->
+                <section aria-label="四欄位數字按鍵設定面板" class="w-full min-w-0 bg-zinc-900/95 border border-zinc-800 rounded-2xl p-3.5 sm:p-4 shadow-xl">
+                    <div class="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-zinc-800">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="text-xs font-medium text-zinc-400 shrink-0">設定目標</span>
+                            <span id="active-target-name" class="text-xs sm:text-sm font-bold text-blue-400 truncate">計時 1</span>
+                            <button type="button" onclick="applyCurrentTimeToAll()" title="將目前設定時間套用到全部非運行中的計時器" class="px-2 py-0.5 rounded-md bg-blue-600/20 hover:bg-blue-600/35 border border-blue-500/40 text-[11px] font-semibold text-blue-300 shrink-0 transition-colors">
+                                套用全部待命
+                            </button>
+                        </div>
+                        <span class="text-[11px] text-zinc-500 shrink-0">上限 3天 00時 00分 00秒</span>
+                    </div>
+
+                    <div class="grid grid-cols-4 gap-1.5 sm:gap-2.5 mb-3">
+                        <button type="button" id="unit-box-days" onclick="selectUnitField('days')" class="unit-box flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-zinc-950 border-2 border-zinc-800 transition-all">
+                            <span class="text-[10px] sm:text-xs font-semibold text-zinc-400 mb-0.5">天 (0-3)</span>
+                            <div class="flex items-baseline gap-0.5">
+                                <span id="unit-val-days" class="font-mono text-xl sm:text-2xl font-bold text-zinc-100 tabular-nums">0</span>
+                                <span class="text-xs text-zinc-500 font-semibold">天</span>
+                            </div>
+                        </button>
+
+                        <button type="button" id="unit-box-hours" onclick="selectUnitField('hours')" class="unit-box flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-zinc-950 border-2 border-zinc-800 transition-all">
+                            <span class="text-[10px] sm:text-xs font-semibold text-zinc-400 mb-0.5">小時 (00-23)</span>
+                            <div class="flex items-baseline gap-0.5">
+                                <span id="unit-val-hours" class="font-mono text-xl sm:text-2xl font-bold text-zinc-100 tabular-nums">00</span>
+                                <span class="text-xs text-zinc-500 font-semibold">時</span>
+                            </div>
+                        </button>
+
+                        <button type="button" id="unit-box-minutes" onclick="selectUnitField('minutes')" class="unit-box flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-zinc-950 border-2 border-blue-500 ring-2 ring-blue-500/25 transition-all">
+                            <span class="text-[10px] sm:text-xs font-semibold text-blue-400 mb-0.5">分鐘 (00-59)</span>
+                            <div class="flex items-baseline gap-0.5">
+                                <span id="unit-val-minutes" class="font-mono text-xl sm:text-2xl font-bold text-blue-400 tabular-nums">05</span>
+                                <span class="text-xs text-blue-400/80 font-semibold">分</span>
+                            </div>
+                        </button>
+
+                        <button type="button" id="unit-box-seconds" onclick="selectUnitField('seconds')" class="unit-box flex flex-col items-center justify-center py-2 px-1 rounded-xl bg-zinc-950 border-2 border-zinc-800 transition-all">
+                            <span class="text-[10px] sm:text-xs font-semibold text-zinc-400 mb-0.5">秒鐘 (00-59)</span>
+                            <div class="flex items-baseline gap-0.5">
+                                <span id="unit-val-seconds" class="font-mono text-xl sm:text-2xl font-bold text-zinc-100 tabular-nums">00</span>
+                                <span class="text-xs text-zinc-500 font-semibold">秒</span>
+                            </div>
+                        </button>
+                    </div>
+
+                    <div class="flex flex-col gap-2.5">
+                        <div class="grid grid-cols-3 gap-1.5 sm:gap-2">
+                            <button type="button" onclick="onUnitNumpadDigit('1')" class="numpad-btn h-11 sm:h-12 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:bg-blue-600 text-zinc-100 font-mono text-lg sm:text-xl font-bold border border-zinc-700/70 transition-colors">1</button>
+                            <button type="button" onclick="onUnitNumpadDigit('2')" class="numpad-btn h-11 sm:h-12 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:bg-blue-600 text-zinc-100 font-mono text-lg sm:text-xl font-bold border border-zinc-700/70 transition-colors">2</button>
+                            <button type="button" onclick="onUnitNumpadDigit('3')" class="numpad-btn h-11 sm:h-12 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:bg-blue-600 text-zinc-100 font-mono text-lg sm:text-xl font-bold border border-zinc-700/70 transition-colors">3</button>
+
+                            <button type="button" onclick="onUnitNumpadDigit('4')" class="numpad-btn h-11 sm:h-12 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:bg-blue-600 text-zinc-100 font-mono text-lg sm:text-xl font-bold border border-zinc-700/70 transition-colors">4</button>
+                            <button type="button" onclick="onUnitNumpadDigit('5')" class="numpad-btn h-11 sm:h-12 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:bg-blue-600 text-zinc-100 font-mono text-lg sm:text-xl font-bold border border-zinc-700/70 transition-colors">5</button>
+                            <button type="button" onclick="onUnitNumpadDigit('6')" class="numpad-btn h-11 sm:h-12 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:bg-blue-600 text-zinc-100 font-mono text-lg sm:text-xl font-bold border border-zinc-700/70 transition-colors">6</button>
+
+                            <button type="button" onclick="onUnitNumpadDigit('7')" class="numpad-btn h-11 sm:h-12 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:bg-blue-600 text-zinc-100 font-mono text-lg sm:text-xl font-bold border border-zinc-700/70 transition-colors">7</button>
+                            <button type="button" onclick="onUnitNumpadDigit('8')" class="numpad-btn h-11 sm:h-12 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:bg-blue-600 text-zinc-100 font-mono text-lg sm:text-xl font-bold border border-zinc-700/70 transition-colors">8</button>
+                            <button type="button" onclick="onUnitNumpadDigit('9')" class="numpad-btn h-11 sm:h-12 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:bg-blue-600 text-zinc-100 font-mono text-lg sm:text-xl font-bold border border-zinc-700/70 transition-colors">9</button>
+
+                            <button type="button" onclick="clearActiveTimer()" class="numpad-btn h-11 sm:h-12 rounded-xl bg-zinc-950 hover:bg-red-950/70 active:bg-red-900 text-zinc-400 hover:text-red-300 text-xs sm:text-sm font-bold border border-zinc-800 transition-colors">歸零</button>
+                            <button type="button" onclick="onUnitNumpadDigit('0')" class="numpad-btn h-11 sm:h-12 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:bg-blue-600 text-zinc-100 font-mono text-lg sm:text-xl font-bold border border-zinc-700/70 transition-colors">0</button>
+                            <button type="button" onclick="onUnitNumpadBackspace()" title="退格清除目前欄位" class="numpad-btn h-11 sm:h-12 rounded-xl bg-zinc-950 hover:bg-zinc-800 active:bg-zinc-700 text-zinc-300 flex items-center justify-center border border-zinc-800 transition-colors">
+                                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"></path>
+                                    <line x1="18" y1="9" x2="12" y2="15"></line>
+                                    <line x1="12" y1="9" x2="18" y2="15"></line>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <button type="button" id="panel-add-alarm-btn" onclick="addAlarmTimer()" class="numpad-btn w-full h-11 sm:h-12 rounded-xl bg-blue-600 hover:bg-blue-500 active:bg-blue-700 disabled:bg-zinc-900 disabled:text-zinc-600 disabled:border-zinc-800 disabled:cursor-not-allowed text-white font-bold text-sm sm:text-base border border-blue-500/60 inline-flex items-center justify-center gap-2 transition-colors">
+                            <svg class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="12" cy="13" r="8"></circle>
+                                <path d="M12 9v4l2 2"></path>
+                                <path d="M5 3 2 6"></path>
+                                <path d="m22 6-3-3"></path>
+                            </svg>
+                            <span>新增鬧鐘</span>
+                        </button>
+                    </div>
+                </section>
+
+                <!-- Preset Save Bar -->
+                <section aria-label="儲存時間選項" class="w-full min-w-0 bg-zinc-900/95 border border-zinc-800 rounded-2xl p-3.5 sm:p-4 shadow-xl">
+                    <div class="flex items-center justify-between gap-2 pb-2 mb-2.5 border-b border-zinc-800/80">
+                        <span class="text-xs font-semibold text-zinc-300">儲存時間選項</span>
+                        <span class="text-[11px] text-zinc-500">備註與專屬鈴聲</span>
+                    </div>
+                    <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full min-w-0">
+                        <input id="active-note-input"
+                            type="text"
+                            maxlength="24"
+                            placeholder="輸入備註（同步套用至已選計時器）"
+                            oninput="onActiveNoteInput(this.value)"
+                            class="flex-1 min-w-[140px] px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-blue-500 focus:outline-none text-xs sm:text-sm text-zinc-100 placeholder-zinc-500"
+                        />
+                        <select id="preset-ringtone-select"
+                            aria-label="儲存時間的專屬鈴聲"
+                            class="w-full sm:w-44 px-2.5 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-blue-500 focus:outline-none text-xs sm:text-sm text-zinc-100 cursor-pointer shrink-0">
+                            <option value="builtin-christmas">鈴聲：聖誕鈴聲</option>
+                        </select>
+                        <button type="button" onclick="saveCurrentPreset()" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shrink-0 transition-colors">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                                <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                                <polyline points="7 3 7 8 15 8"></polyline>
+                            </svg>
+                            <span>儲存設定</span>
+                        </button>
+                    </div>
+                </section>
+            </div>
+
+            <!-- Tab 2: Clock Alarms -->
+            <div id="tab-panel-alarm" class="hidden flex-col gap-3.5 w-full min-w-0">
+                <section aria-label="新增指定時間鬧鐘" class="w-full min-w-0 bg-zinc-900/95 border border-zinc-800 rounded-2xl p-3.5 sm:p-4 shadow-xl">
+                    <div class="flex items-center justify-between gap-2 pb-2.5 mb-3 border-b border-zinc-800">
+                        <div class="flex items-center gap-2">
+                            <span class="w-2 h-2 rounded-full bg-amber-400"></span>
+                            <span class="text-xs sm:text-sm font-bold text-zinc-100">新增指定鬧鐘時間</span>
+                        </div>
+                        <span class="text-[11px] text-zinc-400">24 小時制（HH:MM）</span>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+                        <div class="sm:col-span-4 flex flex-col gap-1">
+                            <label for="alarm-time-input" class="text-[11px] font-semibold text-zinc-400">鬧鐘時間</label>
+                            <input id="alarm-time-input"
+                                   type="time"
+                                   value="07:30"
+                                   class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-blue-500 focus:outline-none font-mono text-xl sm:text-2xl font-bold text-amber-300" />
+                        </div>
+
+                        <div class="sm:col-span-5 flex flex-col gap-1">
+                            <label for="alarm-label-input" class="text-[11px] font-semibold text-zinc-400">鬧鐘備註</label>
+                            <input id="alarm-label-input"
+                                   type="text"
+                                   maxlength="24"
+                                   placeholder="例如：起床、吃藥、開會提醒..."
+                                   class="w-full px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-blue-500 focus:outline-none text-xs sm:text-sm text-zinc-100 placeholder-zinc-500" />
+                        </div>
+
+                        <div class="sm:col-span-3">
+                            <button type="button" onclick="createClockAlarm()" class="w-full h-[46px] px-4 rounded-xl bg-amber-500 hover:bg-amber-400 active:bg-amber-600 text-zinc-950 font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-colors">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                    <line x1="12" y1="5" x2="12" y2="19"></line>
+                                    <line x1="5" y1="12" x2="19" y2="12"></line>
+                                </svg>
+                                <span>新增鬧鐘</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="mt-3 pt-2.5 border-t border-zinc-800/80 flex flex-wrap items-center justify-between gap-2">
+                        <span class="text-[11px] font-semibold text-zinc-400">重複週期（未勾選則為單次鬧鐘）：</span>
+                        <div id="alarm-weekdays-picker" class="flex items-center gap-1 sm:gap-1.5">
+                            <button type="button" data-day="1" onclick="toggleAlarmDayPicker(1)" class="alarm-day-btn w-8 h-8 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-400 transition-colors">一</button>
+                            <button type="button" data-day="2" onclick="toggleAlarmDayPicker(2)" class="alarm-day-btn w-8 h-8 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-400 transition-colors">二</button>
+                            <button type="button" data-day="3" onclick="toggleAlarmDayPicker(3)" class="alarm-day-btn w-8 h-8 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-400 transition-colors">三</button>
+                            <button type="button" data-day="4" onclick="toggleAlarmDayPicker(4)" class="alarm-day-btn w-8 h-8 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-400 transition-colors">四</button>
+                            <button type="button" data-day="5" onclick="toggleAlarmDayPicker(5)" class="alarm-day-btn w-8 h-8 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-400 transition-colors">五</button>
+                            <button type="button" data-day="6" onclick="toggleAlarmDayPicker(6)" class="alarm-day-btn w-8 h-8 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-400 transition-colors">六</button>
+                            <button type="button" data-day="0" onclick="toggleAlarmDayPicker(0)" class="alarm-day-btn w-8 h-8 rounded-lg bg-zinc-950 border border-zinc-800 text-xs font-bold text-zinc-400 transition-colors">日</button>
+                        </div>
+                    </div>
+                </section>
+
+                <section aria-label="已設定鬧鐘列表" class="w-full min-w-0 bg-zinc-900/95 border border-zinc-800 rounded-2xl p-3.5 sm:p-4 shadow-xl">
+                    <div class="flex items-center justify-between gap-2 pb-2 mb-3 border-b border-zinc-800/80">
+                        <span class="text-xs font-semibold text-zinc-300">已設定的鬧鐘列表</span>
+                        <span id="clock-alarms-count" class="font-mono text-[11px] text-zinc-400">0 組</span>
+                    </div>
+                    <div id="clock-alarms-list" class="timers-grid"></div>
+                </section>
+            </div>
+
+            <!-- Shared Ringtone Settings -->
+            <section aria-label="提醒鈴聲設定" class="w-full min-w-0 bg-zinc-900/95 border border-zinc-800 rounded-2xl p-3.5 sm:p-4 shadow-xl">
+                <div class="flex items-center justify-between gap-2 pb-2 mb-2.5 border-b border-zinc-800/80">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                        <svg class="w-4 h-4 text-blue-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                        </svg>
+                        <span class="text-xs font-semibold text-zinc-300 truncate">提醒鈴聲設定（倒數計時與鬧鐘共用）</span>
+                    </div>
+                    <span id="current-ringtone-badge" class="text-[11px] font-medium text-blue-400 bg-blue-950/60 border border-blue-800/50 px-2 py-0.5 rounded-md truncate max-w-[180px]">聖誕鈴聲</span>
+                </div>
+
+                <div class="flex flex-wrap sm:flex-nowrap items-center gap-2 w-full min-w-0">
+                    <select id="ringtone-select" onchange="onRingtoneSelectChange(this.value)" aria-label="選擇提醒鈴聲" class="flex-1 min-w-[150px] px-3 py-2.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-blue-500 focus:outline-none text-xs sm:text-sm text-zinc-100 cursor-pointer">
+                        <optgroup id="custom-ringtones-optgroup" label="自定義上傳鈴聲" class="hidden"></optgroup>
+                        <optgroup label="內建備用鈴聲">
+                            <option value="builtin-christmas">內建：聖誕鈴聲</option>
+                            <option value="builtin-double-dragon">內建：雙截龍配樂（手機推薦）</option>
+                        </optgroup>
+                    </select>
+
+                    <div class="flex items-center gap-2 px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-800 shrink-0 w-full sm:w-auto">
+                        <span class="text-[11px] font-semibold text-zinc-400 shrink-0">音量</span>
+                        <input id="ringtone-volume-slider"
+                               type="range"
+                               min="0"
+                               max="150"
+                               value="80"
+                               oninput="onRingtoneVolumeChange(this.value)"
+                               aria-label="鈴聲大小聲調整"
+                               class="w-24 sm:w-20 accent-blue-500 cursor-pointer" />
+                        <span id="ringtone-volume-label" class="font-mono text-xs font-bold text-blue-400 tabular-nums w-11 text-right shrink-0">80%</span>
+                    </div>
+
+                    <div class="flex items-center gap-1.5 shrink-0 w-full sm:w-auto justify-end">
+                        <button type="button" id="preview-ringtone-btn" onclick="togglePreviewRingtone()" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 active:bg-zinc-600 border border-zinc-700/80 text-xs sm:text-sm font-semibold text-zinc-200 transition-colors">
+                            <svg id="icon-preview-play" class="w-4 h-4 text-blue-400" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                            <svg id="icon-preview-stop" class="w-4 h-4 text-red-400 hidden" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="1"/></svg>
+                            <span id="preview-ringtone-text">試聽</span>
+                        </button>
+
+                        <label for="custom-ringtone-file" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white text-xs sm:text-sm font-semibold cursor-pointer transition-colors">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="17 8 12 3 7 8"></polyline>
+                                <line x1="12" y1="3" x2="12" y2="15"></line>
+                            </svg>
+                            <span>上傳鈴聲</span>
+                        </label>
+                        <input id="custom-ringtone-file" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a" onchange="handleCustomRingtoneUpload(event)" class="hidden" />
+
+                        <button type="button" id="delete-custom-ringtone-btn" onclick="deleteSelectedCustomRingtone()" title="刪除此自訂鈴聲" class="hidden p-2.5 rounded-xl bg-zinc-950 hover:bg-red-950/70 border border-zinc-800 text-zinc-400 hover:text-red-400 transition-colors shrink-0">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="3 6 5 6 21 6"></polyline>
+                                <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"></path>
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+                <p class="mt-2 text-[11px] text-zinc-500">
+                    APP 背景守護：切換分頁、鎖定畫面或縮小瀏覽器時會自動續播音訊錨點、同步時間戳並嘗試啟用 Wake Lock；若系統強制回收背景程序，建議將本頁「加入主畫面」並關閉省電限制。
+                </p>
+            </section>
+
+        </div>
+    </main>
+
+    <script>
+        const APP_VERSION = '2.05';
+        const MAX_TIMERS = 20;
+        const MAX_DAYS = 3;
+        const MAX_HOURS = 72;
+        const MAX_TOTAL_SECONDS = MAX_HOURS * 3600;
+        const STORAGE_KEY_PRESETS = 'compact_multi_timer_presets_v4';
+        const STORAGE_KEY_CLOCK_ALARMS = 'compact_multi_timer_clock_alarms_v201';
+        const STORAGE_KEY_SELECTED_RINGTONE = 'compact_multi_timer_ringtone_v1';
+        const STORAGE_KEY_RINGTONE_VOLUME = 'compact_multi_timer_ringtone_volume_v1';
+        const IDB_NAME = 'MultiTimerAudioDB';
+        const IDB_STORE = 'customRingtones';
+        const MAX_AUDIO_SIZE_BYTES = 15 * 1024 * 1024;
+
+        const BUILTIN_RINGTONES = [
+            { id: 'builtin-christmas', name: '聖誕鈴聲', intervalMs: 120000 },
+            { id: 'builtin-double-dragon', name: '雙截龍配樂', intervalMs: 36000 }
+        ];
+
+        const UNIT_ORDER = ['days', 'hours', 'minutes', 'seconds'];
+        const WEEKDAY_LABELS = ['日', '一', '二', '三', '四', '五', '六'];
+
+        let currentTab = 'timer';
+        let timers = [];
+        let clockAlarms = [];
+        let selectedAlarmDays = new Set();
+        let savedPresets = [];
+        let customRingtones = [];
+        let selectedRingtoneId = 'builtin-christmas';
+        let ringtoneVolume = 0.8;
+        let previewState = { active: false, timerId: null, audioEl: null, audioSourceNode: null, gainNode: null };
+        let keepAliveAudioEl = null;
+        let keepAliveTimerId = null;
+        let wakeLockSentinel = null;
+        let deferredInstallPrompt = null;
+        let activeTimerId = null;
+        let selectedTimerIds = new Set();
+        let isMultiSelectMode = false;
+        let timerIdCounter = 1;
+        let isMuted = false;
+        let audioCtx = null;
+
+        let activeUnitField = 'minutes';
+        let unitDigitBuffer = '';
+
+        function switchTab(tabName) {
+            currentTab = tabName === 'alarm' ? 'alarm' : 'timer';
+            const timerPanel = document.getElementById('tab-panel-timer');
+            const alarmPanel = document.getElementById('tab-panel-alarm');
+            const timerBtn = document.getElementById('tab-btn-timer');
+            const alarmBtn = document.getElementById('tab-btn-alarm');
+            const multiBtn = document.getElementById('multi-select-btn');
+            const selectAllBtn = document.getElementById('select-all-btn');
+            const headerAddBtn = document.getElementById('add-timer-btn');
+            const presetsBar = document.getElementById('saved-presets-bar');
+
+            const isTimerTab = currentTab === 'timer';
+            if (timerPanel) timerPanel.classList.toggle('hidden', !isTimerTab);
+            if (alarmPanel) {
+                alarmPanel.classList.toggle('hidden', isTimerTab);
+                alarmPanel.classList.toggle('flex', !isTimerTab);
+            }
+
+            if (timerBtn) {
+                timerBtn.setAttribute('aria-selected', String(isTimerTab));
+                timerBtn.className = isTimerTab
+                    ? 'px-6 sm:px-8 py-3.5 sm:py-5 rounded-2xl text-xl sm:text-3xl font-bold bg-blue-600 text-white leading-none transition-colors'
+                    : 'px-6 sm:px-8 py-3.5 sm:py-5 rounded-2xl text-xl sm:text-3xl font-bold text-zinc-400 hover:text-zinc-200 leading-none transition-colors';
+            }
+            if (alarmBtn) {
+                alarmBtn.setAttribute('aria-selected', String(!isTimerTab));
+                alarmBtn.className = !isTimerTab
+                    ? 'px-6 sm:px-8 py-3.5 sm:py-5 rounded-2xl text-xl sm:text-3xl font-bold bg-amber-500 text-zinc-950 leading-none transition-colors inline-flex items-center gap-2.5'
+                    : 'px-6 sm:px-8 py-3.5 sm:py-5 rounded-2xl text-xl sm:text-3xl font-bold text-zinc-400 hover:text-zinc-200 leading-none transition-colors inline-flex items-center gap-2.5';
+            }
+
+            if (multiBtn) multiBtn.classList.toggle('hidden', !isTimerTab);
+            if (selectAllBtn) selectAllBtn.classList.toggle('hidden', !isTimerTab);
+            if (headerAddBtn) headerAddBtn.classList.toggle('hidden', !isTimerTab);
+            if (presetsBar) presetsBar.classList.toggle('hidden', !isTimerTab);
+        }
+
+        function openRingtoneDB() {
+            return new Promise((resolve, reject) => {
+                if (!window.indexedDB) {
+                    reject(new Error('瀏覽器不支援 IndexedDB'));
+                    return;
+                }
+                const req = indexedDB.open(IDB_NAME, 1);
+                req.onupgradeneeded = (e) => {
+                    const db = e.target.result;
+                    if (!db.objectStoreNames.contains(IDB_STORE)) {
+                        db.createObjectStore(IDB_STORE, { keyPath: 'id' });
+                    }
+                };
+                req.onsuccess = () => resolve(req.result);
+                req.onerror = () => reject(req.error);
+            });
+        }
+
+        async function loadCustomRingtonesFromDB() {
+            try {
+                const savedId = localStorage.getItem(STORAGE_KEY_SELECTED_RINGTONE);
+                if (savedId) selectedRingtoneId = savedId;
+
+                const db = await openRingtoneDB();
+                const tx = db.transaction(IDB_STORE, 'readonly');
+                const store = tx.objectStore(IDB_STORE);
+                const req = store.getAll();
+
+                req.onsuccess = () => {
+                    const records = req.result || [];
+                    customRingtones = records.map(rec => ({
+                        id: rec.id,
+                        name: rec.name,
+                        objectUrl: URL.createObjectURL(rec.blob)
+                    }));
+
+                    const exists = BUILTIN_RINGTONES.some(b => b.id === selectedRingtoneId) ||
+                                   customRingtones.some(c => c.id === selectedRingtoneId);
+                    if (!exists || !savedId) {
+                        selectedRingtoneId = customRingtones.length > 0
+                            ? customRingtones[0].id
+                            : 'builtin-christmas';
+                    }
+                    renderRingtoneOptions();
+                };
+            } catch (e) {
+                renderRingtoneOptions();
+            }
+        }
+
+        async function handleCustomRingtoneUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            event.target.value = '';
+            if (!file) return;
+
+            if (file.size > MAX_AUDIO_SIZE_BYTES) {
+                showToast('音訊檔案請勿超過 15MB');
+                return;
+            }
+
+            try {
+                initAudioContext();
+                const id = 'custom-' + Date.now();
+                const cleanName = file.name.replace(/\.[^/.]+$/, '').slice(0, 24) || '自訂鈴聲';
+                const record = { id, name: cleanName, blob: file };
+
+                const db = await openRingtoneDB();
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction(IDB_STORE, 'readwrite');
+                    const store = tx.objectStore(IDB_STORE);
+                    const req = store.put(record);
+                    req.onsuccess = () => resolve();
+                    req.onerror = () => reject(req.error);
+                });
+
+                customRingtones.push({
+                    id,
+                    name: cleanName,
+                    objectUrl: URL.createObjectURL(file)
+                });
+                selectedRingtoneId = id;
+                try {
+                    localStorage.setItem(STORAGE_KEY_SELECTED_RINGTONE, selectedRingtoneId);
+                } catch (e) {}
+                renderRingtoneOptions();
+                showToast(`已上傳並儲存鈴聲「${cleanName}」`);
+            } catch (err) {
+                showToast('上傳鈴聲失敗，請改用其他音訊檔案');
+            }
+        }
+
+        async function deleteSelectedCustomRingtone() {
+            const target = customRingtones.find(c => c.id === selectedRingtoneId);
+            if (!target) return;
+
+            try {
+                const db = await openRingtoneDB();
+                await new Promise((resolve, reject) => {
+                    const tx = db.transaction(IDB_STORE, 'readwrite');
+                    const store = tx.objectStore(IDB_STORE);
+                    const req = store.delete(target.id);
+                    req.onsuccess = () => resolve();
+                    req.onerror = () => reject(req.error);
+                });
+            } catch (e) {}
+
+            if (target.objectUrl) {
+                URL.revokeObjectURL(target.objectUrl);
+            }
+            customRingtones = customRingtones.filter(c => c.id !== target.id);
+            selectedRingtoneId = 'builtin-christmas';
+            try {
+                localStorage.setItem(STORAGE_KEY_SELECTED_RINGTONE, selectedRingtoneId);
+            } catch (e) {}
+            renderRingtoneOptions();
+            showToast(`已刪除自訂鈴聲「${target.name}」`);
+        }
+
+        function onRingtoneSelectChange(newId) {
+            stopPreviewRingtone();
+            selectedRingtoneId = newId;
+            try {
+                localStorage.setItem(STORAGE_KEY_SELECTED_RINGTONE, selectedRingtoneId);
+            } catch (e) {}
+            renderRingtoneOptions();
+        }
+
+        function loadRingtoneVolume() {
+            try {
+                const savedVol = localStorage.getItem(STORAGE_KEY_RINGTONE_VOLUME);
+                if (savedVol !== null) {
+                    const pct = Math.max(0, Math.min(150, parseInt(savedVol, 10) || 0));
+                    ringtoneVolume = pct / 100;
+                }
+            } catch (e) {}
+            syncVolumeUI();
+        }
+
+        function onRingtoneVolumeChange(val) {
+            const pct = Math.max(0, Math.min(150, parseInt(val, 10) || 0));
+            ringtoneVolume = pct / 100;
+            try {
+                localStorage.setItem(STORAGE_KEY_RINGTONE_VOLUME, String(pct));
+            } catch (e) {}
+            syncVolumeUI();
+
+            if (previewState.gainNode && audioCtx) {
+                previewState.gainNode.gain.setTargetAtTime(ringtoneVolume, audioCtx.currentTime, 0.02);
+            } else if (previewState.audioEl) {
+                previewState.audioEl.volume = Math.min(1, ringtoneVolume);
+            }
+
+            timers.forEach(t => {
+                if (t.alarmGainNode && audioCtx) {
+                    t.alarmGainNode.gain.setTargetAtTime(ringtoneVolume, audioCtx.currentTime, 0.02);
+                } else if (t.alarmAudioEl) {
+                    t.alarmAudioEl.volume = Math.min(1, ringtoneVolume);
+                }
+            });
+
+            clockAlarms.forEach(a => {
+                if (a.alarmGainNode && audioCtx) {
+                    a.alarmGainNode.gain.setTargetAtTime(ringtoneVolume, audioCtx.currentTime, 0.02);
+                } else if (a.alarmAudioEl) {
+                    a.alarmAudioEl.volume = Math.min(1, ringtoneVolume);
+                }
+            });
+        }
+
+        function syncVolumeUI() {
+            const pct = Math.round(ringtoneVolume * 100);
+            const slider = document.getElementById('ringtone-volume-slider');
+            const label = document.getElementById('ringtone-volume-label');
+            if (slider && String(slider.value) !== String(pct)) slider.value = String(pct);
+            if (label) label.textContent = `${pct}%`;
+        }
+
+        function renderRingtoneOptions() {
+            const selectEl = document.getElementById('ringtone-select');
+            const optgroupEl = document.getElementById('custom-ringtones-optgroup');
+            const badgeEl = document.getElementById('current-ringtone-badge');
+            const deleteBtn = document.getElementById('delete-custom-ringtone-btn');
+            if (!selectEl || !optgroupEl) return;
+
+            if (customRingtones.length > 0) {
+                optgroupEl.classList.remove('hidden');
+                optgroupEl.innerHTML = customRingtones.map(c =>
+                    `<option value="${c.id}">自訂：${escapeHtml(c.name)}</option>`
+                ).join('');
+            } else {
+                optgroupEl.classList.add('hidden');
+                optgroupEl.innerHTML = '';
+            }
+
+            selectEl.value = selectedRingtoneId;
+
+            const builtin = BUILTIN_RINGTONES.find(b => b.id === selectedRingtoneId);
+            const custom = customRingtones.find(c => c.id === selectedRingtoneId);
+            const activeName = custom ? `自訂：${custom.name}` : (builtin ? builtin.name : '聖誕鈴聲');
+
+            if (badgeEl) badgeEl.textContent = activeName;
+            if (deleteBtn) deleteBtn.classList.toggle('hidden', !custom);
+            syncPresetRingtoneSelect();
+        }
+
+        function getRingtoneLabel(ringtoneId) {
+            const custom = customRingtones.find(c => c.id === ringtoneId);
+            if (custom) return `自訂：${custom.name}`;
+            const builtin = BUILTIN_RINGTONES.find(b => b.id === ringtoneId);
+            return builtin ? builtin.name : '聖誕鈴聲';
+        }
+
+        function syncPresetRingtoneSelect(preferredValue) {
+            const presetSelect = document.getElementById('preset-ringtone-select');
+            if (!presetSelect) return;
+
+            const currentVal = preferredValue || presetSelect.value || selectedRingtoneId;
+            let html = '';
+            if (customRingtones.length > 0) {
+                html += `<optgroup label="自定義上傳鈴聲">${customRingtones.map(c =>
+                    `<option value="${c.id}">自訂：${escapeHtml(c.name)}</option>`
+                ).join('')}</optgroup>`;
+            }
+            html += `<optgroup label="內建備用鈴聲"><option value="builtin-christmas">聖誕鈴聲</option><option value="builtin-double-dragon">雙截龍配樂</option></optgroup>`;
+            presetSelect.innerHTML = html;
+
+            const valid = BUILTIN_RINGTONES.some(b => b.id === currentVal) ||
+                          customRingtones.some(c => c.id === currentVal);
+            presetSelect.value = valid ? currentVal : (customRingtones[0]?.id || selectedRingtoneId);
+        }
+
+        function loadSavedPresets() {
+            try {
+                localStorage.removeItem('compact_multi_timer_presets_v2');
+                localStorage.removeItem('compact_multi_timer_presets_v3');
+                const raw = localStorage.getItem(STORAGE_KEY_PRESETS);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) {
+                        savedPresets = parsed.map(p => ({
+                            ...p,
+                            ringtoneId: p.ringtoneId || 'builtin-christmas'
+                        }));
+                        return;
+                    }
+                }
+            } catch (e) {}
+
+            savedPresets = [];
+            persistPresets();
+        }
+
+        function persistPresets() {
+            try {
+                localStorage.setItem(STORAGE_KEY_PRESETS, JSON.stringify(savedPresets));
+            } catch (e) {}
+        }
+
+        function clearAllPresets() {
+            savedPresets = [];
+            persistPresets();
+            renderSavedPresets();
+            showToast('已清除所有已儲存時間');
+        }
+
+        function saveCurrentPreset() {
+            const timer = getActiveTimer();
+            if (!timer) return;
+
+            if (timer.totalSeconds <= 0) {
+                showToast('請先設定大於 0 秒的時間');
+                return;
+            }
+
+            const noteInput = document.getElementById('active-note-input');
+            const noteText = (noteInput ? noteInput.value : timer.note || '').trim() || '常用計時';
+            const presetSelect = document.getElementById('preset-ringtone-select');
+            const ringtoneId = (presetSelect && presetSelect.value) || selectedRingtoneId || 'builtin-christmas';
+            const targets = getSelectedTimers();
+            targets.forEach(t => {
+                t.note = noteText;
+                syncTimerCard(t);
+            });
+
+            const { d, h, m, s } = secondsToDHMS(timer.totalSeconds);
+            const newPreset = {
+                id: 'preset-' + Date.now(),
+                d, h, m, s,
+                note: noteText,
+                ringtoneId
+            };
+
+            savedPresets.unshift(newPreset);
+            persistPresets();
+            renderSavedPresets();
+            showToast(`已儲存：${formatDHMSReadable(d, h, m, s)}（${noteText} · ${getRingtoneLabel(ringtoneId)}）`);
+        }
+
+        function setPresetRingtone(presetId, ringtoneId, event) {
+            if (event) event.stopPropagation();
+            const preset = savedPresets.find(p => p.id === presetId);
+            if (!preset) return;
+            preset.ringtoneId = ringtoneId || 'builtin-christmas';
+            persistPresets();
+            renderSavedPresets();
+            showToast(`已更新「${preset.note || '未命名'}」鈴聲為 ${getRingtoneLabel(preset.ringtoneId)}`);
+        }
+
+        function applyPreset(presetId) {
+            const preset = savedPresets.find(p => p.id === presetId);
+            if (!preset) return;
+
+            const targets = getSelectedTimers();
+            if (targets.length === 0) return;
+
+            const d = Number(preset.d) || 0;
+            const h = Number(preset.h) || 0;
+            const m = Number(preset.m) || 0;
+            const s = Number(preset.s) || 0;
+
+            if (preset.ringtoneId) {
+                const exists = BUILTIN_RINGTONES.some(b => b.id === preset.ringtoneId) ||
+                               customRingtones.some(c => c.id === preset.ringtoneId);
+                if (exists) {
+                    stopPreviewRingtone();
+                    selectedRingtoneId = preset.ringtoneId;
+                    try {
+                        localStorage.setItem(STORAGE_KEY_SELECTED_RINGTONE, selectedRingtoneId);
+                    } catch (e) {}
+                    renderRingtoneOptions();
+                }
+            }
+
+            let updated = 0;
+            targets.forEach(t => {
+                t.note = preset.note || '';
+                if (t.status !== 'running') {
+                    applyDHMSToTimer(t, d, h, m, s);
+                    updated++;
+                } else {
+                    syncTimerCard(t);
+                }
+            });
+
+            unitDigitBuffer = '';
+            syncControlPanel();
+            showToast(updated > 0 ? `已套用至 ${updated} 組並切換鈴聲` : '運行中的計時器已保留原倒數');
+        }
+
+        function deletePreset(presetId, event) {
+            if (event) event.stopPropagation();
+            savedPresets = savedPresets.filter(p => p.id !== presetId);
+            persistPresets();
+            renderSavedPresets();
+            showToast('已刪除儲存項目');
+        }
+
+        function renderSavedPresets() {
+            const listEl = document.getElementById('saved-presets-list');
+            const countEl = document.getElementById('preset-count');
+            if (!listEl) return;
+
+            if (countEl) countEl.textContent = `${savedPresets.length} 組`;
+
+            if (savedPresets.length === 0) {
+                listEl.innerHTML = `<span class="text-xs text-zinc-500 py-1">尚無儲存的時間，設定後按「儲存設定」即可一鍵呼叫</span>`;
+                return;
+            }
+
+            listEl.innerHTML = savedPresets.map(p => {
+                const d = Number(p.d) || 0;
+                const h = Number(p.h) || 0;
+                const m = Number(p.m) || 0;
+                const s = Number(p.s) || 0;
+                const timeStr = d > 0 ? `${d}天 ${pad2(h)}:${pad2(m)}:${pad2(s)}` : `${pad2(h)}:${pad2(m)}:${pad2(s)}`;
+                const safeNote = escapeHtml(p.note || '未命名');
+                const ringtoneId = p.ringtoneId || (customRingtones[0]?.id || 'builtin-christmas');
+                const customOptions = customRingtones.map(c =>
+                    `<option value="${c.id}" ${c.id === ringtoneId ? 'selected' : ''}>自訂：${escapeHtml(c.name)}</option>`
+                ).join('');
+                return `
+                    <div onclick="applyPreset('${p.id}')" class="group inline-flex items-center gap-1.5 pl-2.5 pr-1.5 py-1.5 rounded-lg bg-zinc-800/90 hover:bg-blue-600/20 border border-zinc-700/80 hover:border-blue-500/60 cursor-pointer transition-colors max-w-full">
+                        <span class="font-mono text-xs font-bold text-blue-400 shrink-0">${timeStr}</span>
+                        <span class="text-xs text-zinc-200 truncate max-w-[120px]">${safeNote}</span>
+                        <select onclick="event.stopPropagation()" onchange="setPresetRingtone('${p.id}', this.value, event)" title="設定此儲存時間的鈴聲" class="bg-zinc-950/90 border border-zinc-700 rounded px-1.5 py-0.5 text-[11px] text-amber-300 max-w-[120px] cursor-pointer focus:outline-none focus:border-blue-500">
+                            ${customOptions}
+                            <option value="builtin-christmas" ${ringtoneId === 'builtin-christmas' ? 'selected' : ''}>聖誕鈴聲</option>
+                            <option value="builtin-double-dragon" ${ringtoneId === 'builtin-double-dragon' ? 'selected' : ''}>雙截龍配樂</option>
+                        </select>
+                        <button type="button" onclick="deletePreset('${p.id}', event)" title="刪除此常用設定" class="p-0.5 rounded text-zinc-500 hover:text-red-400 hover:bg-zinc-700/80 transition-colors shrink-0">
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                        </button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function escapeHtml(str) {
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;');
+        }
+
+        function loadClockAlarms() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY_CLOCK_ALARMS);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) {
+                        clockAlarms = parsed.map(item => ({
+                            id: item.id || ('alarm-' + Date.now() + Math.random()),
+                            time: item.time || '07:30',
+                            label: item.label || '鬧鐘',
+                            days: Array.isArray(item.days) ? item.days : [],
+                            enabled: item.enabled !== false,
+                            ringing: false,
+                            lastTriggeredKey: '',
+                            alarmIntervalId: null,
+                            alarmAudioEl: null,
+                            alarmAudioSourceNode: null,
+                            alarmGainNode: null
+                        }));
+                    }
+                }
+            } catch (e) {}
+            renderClockAlarms();
+        }
+
+        function persistClockAlarms() {
+            try {
+                const serializable = clockAlarms.map(a => ({
+                    id: a.id,
+                    time: a.time,
+                    label: a.label,
+                    days: a.days,
+                    enabled: a.enabled
+                }));
+                localStorage.setItem(STORAGE_KEY_CLOCK_ALARMS, JSON.stringify(serializable));
+            } catch (e) {}
+        }
+
+        function toggleAlarmDayPicker(dayIndex) {
+            if (selectedAlarmDays.has(dayIndex)) {
+                selectedAlarmDays.delete(dayIndex);
+            } else {
+                selectedAlarmDays.add(dayIndex);
+            }
+            document.querySelectorAll('.alarm-day-btn').forEach(btn => {
+                const d = Number(btn.getAttribute('data-day'));
+                const active = selectedAlarmDays.has(d);
+                btn.classList.toggle('bg-amber-500', active);
+                btn.classList.toggle('text-zinc-950', active);
+                btn.classList.toggle('border-amber-400', active);
+                btn.classList.toggle('bg-zinc-950', !active);
+                btn.classList.toggle('text-zinc-400', !active);
+                btn.classList.toggle('border-zinc-800', !active);
+            });
+        }
+
+        function createClockAlarm() {
+            initAudioContext();
+            const timeInput = document.getElementById('alarm-time-input');
+            const labelInput = document.getElementById('alarm-label-input');
+            const timeVal = (timeInput && timeInput.value) || '07:30';
+            const labelVal = (labelInput && labelInput.value.trim()) || '鬧鐘';
+
+            const orderedDays = [1, 2, 3, 4, 5, 6, 0].filter(d => selectedAlarmDays.has(d));
+            const newAlarm = {
+                id: 'alarm-' + Date.now(),
+                time: timeVal,
+                label: labelVal,
+                days: orderedDays,
+                enabled: true,
+                ringing: false,
+                lastTriggeredKey: '',
+                alarmIntervalId: null,
+                alarmAudioEl: null,
+                alarmAudioSourceNode: null,
+                alarmGainNode: null
+            };
+
+            clockAlarms.push(newAlarm);
+            clockAlarms.sort((a, b) => a.time.localeCompare(b.time));
+            persistClockAlarms();
+
+            if (labelInput) labelInput.value = '';
+            selectedAlarmDays.clear();
+            document.querySelectorAll('.alarm-day-btn').forEach(btn => {
+                btn.classList.remove('bg-amber-500', 'text-zinc-950', 'border-amber-400');
+                btn.classList.add('bg-zinc-950', 'text-zinc-400', 'border-zinc-800');
+            });
+
+            renderClockAlarms();
+            showToast(`已新增鬧鐘 ${timeVal}（${labelVal}）`);
+        }
+
+        function toggleClockAlarmEnabled(alarmId, event) {
+            if (event) event.stopPropagation();
+            const alarm = clockAlarms.find(a => a.id === alarmId);
+            if (!alarm) return;
+            alarm.enabled = !alarm.enabled;
+            if (!alarm.enabled) {
+                stopClockAlarmRing(alarm);
+            }
+            persistClockAlarms();
+            renderClockAlarms();
+        }
+
+        function stopClockAlarmRing(alarm) {
+            if (!alarm) return;
+            alarm.ringing = false;
+            stopAlarm(alarm);
+            renderClockAlarms();
+        }
+
+        function deleteClockAlarm(alarmId, event) {
+            if (event) event.stopPropagation();
+            const alarm = clockAlarms.find(a => a.id === alarmId);
+            if (alarm) stopAlarm(alarm);
+            clockAlarms = clockAlarms.filter(a => a.id !== alarmId);
+            persistClockAlarms();
+            renderClockAlarms();
+            showToast('已刪除鬧鐘');
+        }
+
+        function checkClockAlarms(now) {
+            const hh = pad2(now.getHours());
+            const mm = pad2(now.getMinutes());
+            const ss = now.getSeconds();
+            if (ss !== 0) return;
+
+            const currentTimeStr = `${hh}:${mm}`;
+            const dayOfWeek = now.getDay();
+            const triggerKey = `${now.getFullYear()}-${now.getMonth() + 1}-${now.getDate()}-${currentTimeStr}`;
+
+            let anyUpdated = false;
+            clockAlarms.forEach(alarm => {
+                if (!alarm.enabled || alarm.time !== currentTimeStr) return;
+                if (alarm.lastTriggeredKey === triggerKey) return;
+                if (alarm.days.length > 0 && !alarm.days.includes(dayOfWeek)) return;
+
+                alarm.lastTriggeredKey = triggerKey;
+                alarm.ringing = true;
+                if (alarm.days.length === 0) {
+                    alarm.enabled = false;
+                    persistClockAlarms();
+                }
+                stopPreviewRingtone();
+                startAlarmForTimer(alarm);
+                showToast(`鬧鐘時間到：${alarm.time}（${alarm.label}）`);
+                anyUpdated = true;
+            });
+
+            if (anyUpdated) {
+                renderClockAlarms();
+            }
+        }
+
+        function renderClockAlarms() {
+            const listEl = document.getElementById('clock-alarms-list');
+            const countEl = document.getElementById('clock-alarms-count');
+            const tabBadge = document.getElementById('alarm-tab-badge');
+
+            const activeCount = clockAlarms.filter(a => a.enabled || a.ringing).length;
+            if (countEl) countEl.textContent = `${clockAlarms.length} 組`;
+            if (tabBadge) tabBadge.textContent = String(activeCount);
+
+            if (!listEl) return;
+            if (clockAlarms.length === 0) {
+                listEl.innerHTML = `<div class="col-span-full text-center py-6 text-xs text-zinc-500">尚未設定任何指定時間鬧鐘，請在上方選擇時間後按「新增鬧鐘」</div>`;
+                return;
+            }
+
+            listEl.innerHTML = clockAlarms.map(alarm => {
+                const daysText = alarm.days.length === 0
+                    ? '單次響鈴'
+                    : alarm.days.length === 7
+                        ? '每天'
+                        : '每週' + alarm.days.map(d => WEEKDAY_LABELS[d]).join('、');
+
+                return `
+                    <div class="rounded-xl border p-3 transition-all ${
+                        alarm.ringing
+                            ? 'alarm-active'
+                            : alarm.enabled
+                                ? 'bg-zinc-900 border-amber-500/50'
+                                : 'bg-zinc-900/50 border-zinc-800 opacity-70'
+                    }">
+                        <div class="flex items-center justify-between gap-2 mb-1">
+                            <span class="text-xs font-bold ${alarm.ringing ? 'text-red-300' : 'text-zinc-200'} truncate">${escapeHtml(alarm.label)}</span>
+                            <button type="button" onclick="deleteClockAlarm('${alarm.id}', event)" title="刪除鬧鐘" class="p-1 rounded-md text-zinc-500 hover:text-red-400 hover:bg-zinc-800 transition-colors shrink-0">
+                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div class="font-mono text-3xl font-bold tabular-nums tracking-tight py-1 ${
+                            alarm.ringing ? 'text-red-300' : alarm.enabled ? 'text-amber-300' : 'text-zinc-500'
+                        }">
+                            ${escapeHtml(alarm.time)}
+                        </div>
+
+                        <div class="mt-1.5 flex items-center justify-between gap-2">
+                            <span class="text-[11px] text-zinc-400 truncate">${daysText}</span>
+                            ${
+                                alarm.ringing
+                                    ? `<button type="button" onclick="stopClockAlarmRing(clockAlarms.find(x => x.id === '${alarm.id}'))" class="px-3 py-1 rounded-lg bg-red-600 hover:bg-red-500 text-xs font-bold text-white shrink-0">停止響鈴</button>`
+                                    : `<button type="button" onclick="toggleClockAlarmEnabled('${alarm.id}', event)" class="px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0 transition-colors ${
+                                        alarm.enabled
+                                            ? 'bg-emerald-600/25 border border-emerald-500/50 text-emerald-300 hover:bg-emerald-600/35'
+                                            : 'bg-zinc-800 border border-zinc-700 text-zinc-400 hover:text-zinc-200'
+                                    }">${alarm.enabled ? '已開啟' : '已關閉'}</button>`
+                            }
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function initAudioContext() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function createBoostedOutputNode(gainMultiplier = 1.0) {
+            if (!audioCtx) return null;
+            const gainNode = audioCtx.createGain();
+            gainNode.gain.setValueAtTime(Math.max(0, ringtoneVolume * gainMultiplier), audioCtx.currentTime);
+
+            if (ringtoneVolume > 1.0) {
+                const compressor = audioCtx.createDynamicsCompressor();
+                compressor.threshold.setValueAtTime(-12, audioCtx.currentTime);
+                compressor.knee.setValueAtTime(18, audioCtx.currentTime);
+                compressor.ratio.setValueAtTime(6, audioCtx.currentTime);
+                compressor.attack.setValueAtTime(0.005, audioCtx.currentTime);
+                compressor.release.setValueAtTime(0.15, audioCtx.currentTime);
+                gainNode.connect(compressor);
+                compressor.connect(audioCtx.destination);
+            } else {
+                gainNode.connect(audioCtx.destination);
+            }
+            return gainNode;
+        }
+
+        function attachAudioBoost(audioEl, targetState) {
+            audioEl.volume = 1.0;
+            try {
+                initAudioContext();
+                if (!audioCtx) return;
+                const source = audioCtx.createMediaElementSource(audioEl);
+                const gainNode = audioCtx.createGain();
+                gainNode.gain.setValueAtTime(ringtoneVolume, audioCtx.currentTime);
+
+                const compressor = audioCtx.createDynamicsCompressor();
+                compressor.threshold.setValueAtTime(-12, audioCtx.currentTime);
+                compressor.knee.setValueAtTime(18, audioCtx.currentTime);
+                compressor.ratio.setValueAtTime(6, audioCtx.currentTime);
+                compressor.attack.setValueAtTime(0.005, audioCtx.currentTime);
+                compressor.release.setValueAtTime(0.15, audioCtx.currentTime);
+
+                source.connect(gainNode);
+                gainNode.connect(compressor);
+                compressor.connect(audioCtx.destination);
+
+                if (targetState) {
+                    targetState.audioSourceNode = source;
+                    targetState.gainNode = gainNode;
+                }
+            } catch (e) {
+                audioEl.volume = Math.min(1, ringtoneVolume);
+            }
+        }
+
+        function playBuiltinTone(toneId) {
+            if (isMuted || ringtoneVolume <= 0) return;
+            try {
+                initAudioContext();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+                const masterOut = createBoostedOutputNode(1.0);
+                if (!masterOut) return;
+
+                if (toneId === 'builtin-double-dragon') {
+                    // Synthesized Double Dragon arcade/NES-inspired pulse + bass loop
+                    const melody = [
+                        { f: 329.63, t: 0.00, d: 0.16 }, { f: 392.00, t: 0.18, d: 0.16 }, { f: 493.88, t: 0.36, d: 0.16 },
+                        { f: 659.25, t: 0.54, d: 0.30 }, { f: 587.33, t: 0.90, d: 0.16 }, { f: 493.88, t: 1.08, d: 0.28 },
+                        { f: 392.00, t: 1.44, d: 0.22 }, { f: 440.00, t: 1.72, d: 0.18 }, { f: 493.88, t: 1.94, d: 0.42 },
+                        { f: 293.66, t: 2.50, d: 0.16 }, { f: 369.99, t: 2.68, d: 0.16 }, { f: 440.00, t: 2.86, d: 0.16 },
+                        { f: 587.33, t: 3.04, d: 0.30 }, { f: 523.25, t: 3.40, d: 0.16 }, { f: 440.00, t: 3.58, d: 0.28 },
+                        { f: 369.99, t: 3.94, d: 0.22 }, { f: 392.00, t: 4.22, d: 0.18 }, { f: 440.00, t: 4.44, d: 0.48 }
+                    ];
+                    const bass = [
+                        { f: 164.81, t: 0.00, d: 0.22 }, { f: 164.81, t: 0.36, d: 0.22 }, { f: 164.81, t: 0.72, d: 0.22 }, { f: 164.81, t: 1.08, d: 0.22 },
+                        { f: 196.00, t: 1.44, d: 0.22 }, { f: 196.00, t: 1.80, d: 0.22 }, { f: 146.83, t: 2.50, d: 0.22 }, { f: 146.83, t: 2.86, d: 0.22 },
+                        { f: 146.83, t: 3.22, d: 0.22 }, { f: 146.83, t: 3.58, d: 0.22 }, { f: 185.00, t: 3.94, d: 0.22 }, { f: 185.00, t: 4.30, d: 0.22 }
+                    ];
+                    const loopDur = 5.0;
+                    const repeats = 7;
+                    for (let r = 0; r < repeats; r++) {
+                        const offset = r * loopDur;
+                        melody.forEach(n => {
+                            const osc = audioCtx.createOscillator();
+                            const gain = audioCtx.createGain();
+                            osc.type = 'square';
+                            osc.frequency.setValueAtTime(n.f, now + offset + n.t);
+                            gain.gain.setValueAtTime(0.001, now + offset + n.t);
+                            gain.gain.linearRampToValueAtTime(0.18, now + offset + n.t + 0.015);
+                            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + n.t + n.d);
+                            osc.connect(gain);
+                            gain.connect(masterOut);
+                            osc.start(now + offset + n.t);
+                            osc.stop(now + offset + n.t + n.d + 0.02);
+                        });
+                        bass.forEach(b => {
+                            const osc = audioCtx.createOscillator();
+                            const gain = audioCtx.createGain();
+                            osc.type = 'triangle';
+                            osc.frequency.setValueAtTime(b.f, now + offset + b.t);
+                            gain.gain.setValueAtTime(0.001, now + offset + b.t);
+                            gain.gain.linearRampToValueAtTime(0.24, now + offset + b.t + 0.015);
+                            gain.gain.exponentialRampToValueAtTime(0.001, now + offset + b.t + b.d);
+                            osc.connect(gain);
+                            gain.connect(masterOut);
+                            osc.start(now + offset + b.t);
+                            osc.stop(now + offset + b.t + b.d + 0.02);
+                        });
+                    }
+                    return;
+                }
+
+                const totalDurationSec = 120;
+                const baseNotes = [
+                    { f: 659.25, t: 0.00, d: 0.35 }, { f: 659.25, t: 0.45, d: 0.35 }, { f: 659.25, t: 0.90, d: 0.72 },
+                    { f: 659.25, t: 1.80, d: 0.35 }, { f: 659.25, t: 2.25, d: 0.35 }, { f: 659.25, t: 2.70, d: 0.72 },
+                    { f: 659.25, t: 3.60, d: 0.35 }, { f: 783.99, t: 4.05, d: 0.35 }, { f: 523.25, t: 4.50, d: 0.45 }, { f: 587.33, t: 5.00, d: 0.45 }, { f: 659.25, t: 5.50, d: 1.05 },
+                    { f: 698.46, t: 6.80, d: 0.35 }, { f: 698.46, t: 7.25, d: 0.35 }, { f: 698.46, t: 7.70, d: 0.45 }, { f: 698.46, t: 8.20, d: 0.35 },
+                    { f: 698.46, t: 8.65, d: 0.35 }, { f: 659.25, t: 9.15, d: 0.35 }, { f: 659.25, t: 9.60, d: 0.35 }, { f: 659.25, t: 10.05, d: 0.35 },
+                    { f: 783.99, t: 10.55, d: 0.35 }, { f: 783.99, t: 11.00, d: 0.35 }, { f: 698.46, t: 11.50, d: 0.45 }, { f: 587.33, t: 12.05, d: 0.45 }, { f: 523.25, t: 12.60, d: 1.85 }
+                ];
+                const phraseLengthSec = 15.0;
+                const repeatCount = Math.ceil(totalDurationSec / phraseLengthSec);
+                for (let rep = 0; rep < repeatCount; rep++) {
+                    const phraseOffset = rep * phraseLengthSec;
+                    baseNotes.forEach(n => {
+                        const startT = now + phraseOffset + n.t;
+                        if (startT >= now + totalDurationSec) return;
+                        const dur = Math.min(n.d, now + totalDurationSec - startT);
+                        if (dur <= 0.02) return;
+                        const osc = audioCtx.createOscillator();
+                        const overtone = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'triangle';
+                        overtone.type = 'sine';
+                        osc.frequency.setValueAtTime(n.f, startT);
+                        overtone.frequency.setValueAtTime(n.f * 2, startT);
+                        gain.gain.setValueAtTime(0.001, startT);
+                        gain.gain.linearRampToValueAtTime(0.24, startT + 0.02);
+                        gain.gain.exponentialRampToValueAtTime(0.001, startT + dur);
+                        osc.connect(gain);
+                        overtone.connect(gain);
+                        gain.connect(masterOut);
+                        osc.start(startT);
+                        overtone.start(startT);
+                        osc.stop(startT + dur + 0.03);
+                        overtone.stop(startT + dur + 0.03);
+                    });
+                }
+            } catch (e) {}
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            const iconOn = document.getElementById('icon-sound-on');
+            const iconOff = document.getElementById('icon-sound-off');
+            if (iconOn) iconOn.classList.toggle('hidden', isMuted);
+            if (iconOff) iconOff.classList.toggle('hidden', !isMuted);
+
+            if (isMuted) {
+                stopPreviewRingtone();
+                timers.forEach(t => stopAlarm(t));
+                clockAlarms.forEach(a => stopClockAlarmRing(a));
+                showToast('已靜音');
+            } else {
+                initAudioContext();
+                showToast('已開啟音效');
+            }
+        }
+
+        function togglePreviewRingtone() {
+            if (previewState.active) {
+                stopPreviewRingtone();
+                return;
+            }
+            if (isMuted) {
+                showToast('目前為靜音狀態，請先開啟右上角音效');
+                return;
+            }
+
+            initAudioContext();
+            previewState.active = true;
+            updatePreviewButtonUI(true);
+
+            const custom = customRingtones.find(c => c.id === selectedRingtoneId);
+            if (custom) {
+                const audio = new Audio(custom.objectUrl);
+                audio.loop = true;
+                audio.playbackRate = 1.0;
+                previewState.audioEl = audio;
+                attachAudioBoost(audio, previewState);
+                audio.play().catch(() => {
+                    stopPreviewRingtone();
+                    showToast('無法播放此音訊檔案');
+                });
+            } else {
+                const builtin = BUILTIN_RINGTONES[0];
+                playBuiltinTone(builtin.id);
+                previewState.timerId = setInterval(() => {
+                    playBuiltinTone(builtin.id);
+                }, builtin.intervalMs);
+            }
+        }
+
+        function stopPreviewRingtone() {
+            if (previewState.timerId) {
+                clearInterval(previewState.timerId);
+                previewState.timerId = null;
+            }
+            if (previewState.audioEl) {
+                previewState.audioEl.pause();
+                previewState.audioEl.currentTime = 0;
+                previewState.audioEl = null;
+            }
+            if (previewState.audioSourceNode) {
+                try { previewState.audioSourceNode.disconnect(); } catch (e) {}
+                previewState.audioSourceNode = null;
+            }
+            previewState.gainNode = null;
+            previewState.active = false;
+            updatePreviewButtonUI(false);
+        }
+
+        function updatePreviewButtonUI(isPlaying) {
+            const playIcon = document.getElementById('icon-preview-play');
+            const stopIcon = document.getElementById('icon-preview-stop');
+            const textEl = document.getElementById('preview-ringtone-text');
+            if (playIcon) playIcon.classList.toggle('hidden', isPlaying);
+            if (stopIcon) stopIcon.classList.toggle('hidden', !isPlaying);
+            if (textEl) textEl.textContent = isPlaying ? '停止' : '試聽';
+        }
+
+        let toastTimeout = null;
+        function showToast(msg) {
+            const container = document.getElementById('toast-container');
+            container.innerHTML = `
+                <div class="px-3.5 py-1.5 rounded-full bg-zinc-800 border border-zinc-700 text-xs font-medium text-zinc-100 shadow-lg">
+                    ${msg}
+                </div>
+            `;
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                container.innerHTML = '';
+            }, 1900);
+        }
+
+        function clampDHMS(d, h, m, s) {
+            d = Math.max(0, Math.min(MAX_DAYS, Math.floor(Number(d) || 0)));
+            h = Math.max(0, Math.min(23, Math.floor(Number(h) || 0)));
+            m = Math.max(0, Math.min(59, Math.floor(Number(m) || 0)));
+            s = Math.max(0, Math.min(59, Math.floor(Number(s) || 0)));
+            if (d >= MAX_DAYS) {
+                d = MAX_DAYS;
+                h = 0;
+                m = 0;
+                s = 0;
+            }
+            return { d, h, m, s };
+        }
+
+        function secondsToDHMS(totalSec) {
+            const clamped = Math.max(0, Math.min(MAX_TOTAL_SECONDS, Math.ceil(totalSec)));
+            const d = Math.floor(clamped / 86400);
+            const remAfterDays = clamped % 86400;
+            const h = Math.floor(remAfterDays / 3600);
+            const m = Math.floor((remAfterDays % 3600) / 60);
+            const s = remAfterDays % 60;
+            return { d, h, m, s };
+        }
+
+        function secondsToHMS(totalSec) {
+            const clamped = Math.max(0, Math.min(MAX_TOTAL_SECONDS, Math.ceil(totalSec)));
+            return {
+                h: Math.floor(clamped / 3600),
+                m: Math.floor((clamped % 3600) / 60),
+                s: clamped % 60
+            };
+        }
+
+        function pad2(n) {
+            return String(n).padStart(2, '0');
+        }
+
+        function formatHMS(totalSec) {
+            const { h, m, s } = secondsToHMS(totalSec);
+            return `${pad2(h)}:${pad2(m)}:${pad2(s)}`;
+        }
+
+        function formatDHMSReadable(d, h, m, s) {
+            return d > 0 ? `${d}天 ${pad2(h)}:${pad2(m)}:${pad2(s)}` : `${pad2(h)}:${pad2(m)}:${pad2(s)}`;
+        }
+
+        function formatDaysBadge(totalSec) {
+            const clamped = Math.max(0, Math.min(MAX_TOTAL_SECONDS, Math.ceil(totalSec)));
+            if (clamped < 86400) return '';
+            const days = Math.floor(clamped / 86400);
+            const remHours = Math.floor((clamped % 86400) / 3600);
+            return remHours > 0 ? `${days}天${remHours}時` : `${days}天`;
+        }
+
+        function getActiveTimer() {
+            return timers.find(t => t.id === activeTimerId) || timers[0];
+        }
+
+        function getSelectedTimers() {
+            const list = timers.filter(t => selectedTimerIds.has(t.id));
+            if (list.length > 0) return list;
+            const fallback = getActiveTimer();
+            if (fallback) {
+                selectedTimerIds.add(fallback.id);
+                return [fallback];
+            }
+            return [];
+        }
+
+        function createTimer(defaultMinutes = 5, defaultNote = '') {
+            const id = timerIdCounter++;
+            const totalSeconds = defaultMinutes * 60;
+            const { d, h, m, s } = secondsToDHMS(totalSeconds);
+            return {
+                id,
+                name: `計時 ${timers.length + 1}`,
+                note: defaultNote,
+                setD: d,
+                setH: h,
+                setM: m,
+                setS: s,
+                totalSeconds,
+                remainingSeconds: totalSeconds,
+                status: 'idle',
+                endTime: null,
+                intervalId: null,
+                alarmIntervalId: null,
+                alarmAudioEl: null,
+                alarmAudioSourceNode: null,
+                alarmGainNode: null
+            };
+        }
+
+        function addAlarmTimer() {
+            initAudioContext();
+            if (timers.length >= MAX_TIMERS) {
+                showToast(`最多只能建立 ${MAX_TIMERS} 組計時器`);
+                return;
+            }
+
+            const primary = getActiveTimer();
+            const noteInput = document.getElementById('active-note-input');
+            const currentNote = (noteInput ? noteInput.value : (primary ? primary.note : '')).trim();
+
+            let d = primary ? primary.setD : 0;
+            let h = primary ? primary.setH : 0;
+            let m = primary ? primary.setM : 5;
+            let s = primary ? primary.setS : 0;
+
+            let totalSeconds = d * 86400 + h * 3600 + m * 60 + s;
+            if (totalSeconds <= 0) {
+                d = 0;
+                h = 0;
+                m = 5;
+                s = 0;
+                totalSeconds = 300;
+            }
+
+            const newTimer = createTimer(5, currentNote);
+            newTimer.setD = d;
+            newTimer.setH = h;
+            newTimer.setM = m;
+            newTimer.setS = s;
+            newTimer.totalSeconds = totalSeconds;
+            newTimer.remainingSeconds = totalSeconds;
+
+            timers.push(newTimer);
+            activeTimerId = newTimer.id;
+            if (isMultiSelectMode) {
+                selectedTimerIds.add(newTimer.id);
+            } else {
+                selectedTimerIds.clear();
+                selectedTimerIds.add(newTimer.id);
+            }
+            unitDigitBuffer = '';
+            renderAll();
+            showToast(`已新增鬧鐘：${formatDHMSReadable(d, h, m, s)}`);
+        }
+
+        function toggleMultiSelectMode() {
+            isMultiSelectMode = !isMultiSelectMode;
+            if (!isMultiSelectMode && activeTimerId !== null) {
+                selectedTimerIds.clear();
+                selectedTimerIds.add(activeTimerId);
+            }
+            renderAll();
+            showToast(isMultiSelectMode ? '已開啟多選：可點選多張卡片同時設定時間' : '已切換為單選模式');
+        }
+
+        function selectAllTimers() {
+            if (timers.length === 0) return;
+            const allAlreadySelected = timers.every(t => selectedTimerIds.has(t.id));
+            if (allAlreadySelected && timers.length > 1) {
+                isMultiSelectMode = false;
+                selectedTimerIds.clear();
+                const primary = getActiveTimer();
+                if (primary) selectedTimerIds.add(primary.id);
+                renderAll();
+                showToast('已取消全選');
+            } else {
+                isMultiSelectMode = true;
+                selectedTimerIds.clear();
+                timers.forEach(t => selectedTimerIds.add(t.id));
+                unitDigitBuffer = '';
+                renderAll();
+                showToast(`已全選全部 ${timers.length} 組計時器`);
+            }
+        }
+
+        function toggleCardSelection(id, event) {
+            if (event) event.stopPropagation();
+            if (selectedTimerIds.has(id)) {
+                if (selectedTimerIds.size > 1) {
+                    selectedTimerIds.delete(id);
+                    if (activeTimerId === id) {
+                        activeTimerId = Array.from(selectedTimerIds)[0];
+                    }
+                } else {
+                    showToast('至少需保留選取 1 組計時器');
+                    return;
+                }
+            } else {
+                isMultiSelectMode = true;
+                selectedTimerIds.add(id);
+                activeTimerId = id;
+            }
+            unitDigitBuffer = '';
+            renderAll();
+        }
+
+        function selectTimer(id) {
+            if (isMultiSelectMode) {
+                toggleCardSelection(id);
+                return;
+            }
+            selectedTimerIds.clear();
+            selectedTimerIds.add(id);
+            activeTimerId = id;
+            unitDigitBuffer = '';
+            renderAll();
+        }
+
+        function deleteTimer(id, event) {
+            if (event) event.stopPropagation();
+            const idx = timers.findIndex(t => t.id === id);
+            if (idx === -1) return;
+
+            const target = timers[idx];
+            clearInterval(target.intervalId);
+            stopAlarm(target);
+            timers.splice(idx, 1);
+            selectedTimerIds.delete(id);
+
+            if (timers.length === 0) {
+                const fallback = createTimer(5);
+                timers.push(fallback);
+                activeTimerId = fallback.id;
+                selectedTimerIds.add(fallback.id);
+            } else {
+                if (activeTimerId === id) {
+                    activeTimerId = timers[Math.max(0, idx - 1)].id;
+                }
+                if (selectedTimerIds.size === 0) {
+                    selectedTimerIds.add(activeTimerId);
+                }
+            }
+            unitDigitBuffer = '';
+            renderAll();
+        }
+
+        function renameTimer(id, newName) {
+            const timer = timers.find(t => t.id === id);
+            if (!timer) return;
+            timer.name = newName.trim() || '計時';
+            if (timer.id === activeTimerId) {
+                syncControlPanel();
+            }
+        }
+
+        function updateTimerNote(id, newNote) {
+            const timer = timers.find(t => t.id === id);
+            if (!timer) return;
+            timer.note = newNote.trim();
+            if (timer.id === activeTimerId) {
+                const noteInput = document.getElementById('active-note-input');
+                if (noteInput && noteInput.value !== timer.note) {
+                    noteInput.value = timer.note;
+                }
+            }
+        }
+
+        function onActiveNoteInput(val) {
+            const targets = getSelectedTimers();
+            targets.forEach(timer => {
+                timer.note = val.trim();
+                const cardNoteInput = document.getElementById(`card-note-${timer.id}`);
+                if (cardNoteInput && cardNoteInput.value !== val) {
+                    cardNoteInput.value = val;
+                }
+            });
+        }
+
+        function selectUnitField(unit) {
+            if (!UNIT_ORDER.includes(unit)) return;
+            activeUnitField = unit;
+            unitDigitBuffer = '';
+            syncControlPanel();
+        }
+
+        function advanceToNextUnitField() {
+            const idx = UNIT_ORDER.indexOf(activeUnitField);
+            if (idx >= 0 && idx < UNIT_ORDER.length - 1) {
+                activeUnitField = UNIT_ORDER[idx + 1];
+            }
+            unitDigitBuffer = '';
+        }
+
+        function onUnitNumpadDigit(digit) {
+            const primary = getActiveTimer();
+            if (!primary) return;
+
+            let { d, h, m, s } = { d: primary.setD, h: primary.setH, m: primary.setM, s: primary.setS };
+
+            if (activeUnitField === 'days') {
+                const val = parseInt(digit, 10);
+                if (val > MAX_DAYS) {
+                    d = MAX_DAYS;
+                    h = 0;
+                    m = 0;
+                    s = 0;
+                    showToast('天數上限為 3 天 (72:00:00)');
+                } else {
+                    d = val;
+                    if (d === MAX_DAYS) {
+                        h = 0;
+                        m = 0;
+                        s = 0;
+                    }
+                }
+                applyDHMSToSelected(d, h, m, s);
+                advanceToNextUnitField();
+                syncControlPanel();
+                return;
+            }
+
+            unitDigitBuffer = (unitDigitBuffer + digit).slice(-2);
+            const numericVal = parseInt(unitDigitBuffer, 10) || 0;
+
+            if (activeUnitField === 'hours') {
+                if (d >= MAX_DAYS && numericVal > 0) {
+                    showToast('已達 3 天上限，若需增加小時請先降低天數');
+                    unitDigitBuffer = '';
+                    syncControlPanel();
+                    return;
+                }
+                h = numericVal > 23 ? (showToast('單日小時上限為 23'), 23) : numericVal;
+            } else if (activeUnitField === 'minutes') {
+                if (d >= MAX_DAYS && numericVal > 0) {
+                    showToast('已達 3 天上限，若需增加分鐘請先降低天數');
+                    unitDigitBuffer = '';
+                    syncControlPanel();
+                    return;
+                }
+                m = numericVal > 59 ? (showToast('分鐘欄位上限為 59'), 59) : numericVal;
+            } else if (activeUnitField === 'seconds') {
+                if (d >= MAX_DAYS && numericVal > 0) {
+                    showToast('已達 3 天上限，若需增加秒鐘請先降低天數');
+                    unitDigitBuffer = '';
+                    syncControlPanel();
+                    return;
+                }
+                s = numericVal > 59 ? (showToast('秒鐘欄位上限為 59'), 59) : numericVal;
+            }
+
+            applyDHMSToSelected(d, h, m, s);
+
+            if (unitDigitBuffer.length >= 2) {
+                advanceToNextUnitField();
+            }
+            syncControlPanel();
+        }
+
+        function onUnitNumpadBackspace() {
+            const primary = getActiveTimer();
+            if (!primary) return;
+
+            let { d, h, m, s } = { d: primary.setD, h: primary.setH, m: primary.setM, s: primary.setS };
+
+            if (activeUnitField === 'days') {
+                d = 0;
+                unitDigitBuffer = '';
+            } else if (activeUnitField === 'hours') {
+                h = unitDigitBuffer.length === 2 ? Math.floor(h / 10) : 0;
+                unitDigitBuffer = unitDigitBuffer.length === 2 ? String(h) : '';
+            } else if (activeUnitField === 'minutes') {
+                m = unitDigitBuffer.length === 2 ? Math.floor(m / 10) : 0;
+                unitDigitBuffer = unitDigitBuffer.length === 2 ? String(m) : '';
+            } else if (activeUnitField === 'seconds') {
+                s = unitDigitBuffer.length === 2 ? Math.floor(s / 10) : 0;
+                unitDigitBuffer = unitDigitBuffer.length === 2 ? String(s) : '';
+            }
+
+            applyDHMSToSelected(d, h, m, s);
+            syncControlPanel();
+        }
+
+        function applyDHMSToTimer(timer, d, h, m, s) {
+            stopAlarm(timer);
+            const clamped = clampDHMS(d, h, m, s);
+            timer.setD = clamped.d;
+            timer.setH = clamped.h;
+            timer.setM = clamped.m;
+            timer.setS = clamped.s;
+            timer.totalSeconds = clamped.d * 86400 + clamped.h * 3600 + clamped.m * 60 + clamped.s;
+            timer.remainingSeconds = timer.totalSeconds;
+            timer.status = 'idle';
+            syncTimerCard(timer);
+        }
+
+        function applyDHMSToSelected(d, h, m, s) {
+            const targets = getSelectedTimers();
+            if (targets.length === 0) return;
+
+            let skippedRunning = 0;
+            targets.forEach(timer => {
+                if (timer.status === 'running') {
+                    skippedRunning++;
+                } else {
+                    applyDHMSToTimer(timer, d, h, m, s);
+                }
+            });
+
+            if (skippedRunning > 0 && skippedRunning === targets.length) {
+                showToast('所選計時器正在運行中，請先暫停或重設後再修改');
+            }
+            syncControlPanel();
+        }
+
+        function applyCurrentTimeToAll() {
+            const primary = getActiveTimer();
+            if (!primary) return;
+
+            let updatedCount = 0;
+            timers.forEach(timer => {
+                if (timer.status !== 'running') {
+                    applyDHMSToTimer(timer, primary.setD, primary.setH, primary.setM, primary.setS);
+                    updatedCount++;
+                }
+            });
+            syncControlPanel();
+            showToast(`已將 ${formatDHMSReadable(primary.setD, primary.setH, primary.setM, primary.setS)} 套用至 ${updatedCount} 組待命計時器`);
+        }
+
+        function clearActiveTimer() {
+            unitDigitBuffer = '';
+            applyDHMSToSelected(0, 0, 0, 0);
+        }
+
+        function startAllIdleTimers() {
+            initAudioContext();
+            let started = 0;
+            timers.forEach(timer => {
+                if ((timer.status === 'idle' || timer.status === 'paused') && timer.remainingSeconds > 0) {
+                    toggleStartPause(timer.id);
+                    started++;
+                }
+            });
+            showToast(started > 0 ? `已啟動 ${started} 組計時器` : '沒有可啟動的計時器');
+        }
+
+        function pauseAllRunningTimers() {
+            let paused = 0;
+            timers.forEach(timer => {
+                if (timer.status === 'running') {
+                    clearInterval(timer.intervalId);
+                    timer.intervalId = null;
+                    timer.status = 'paused';
+                    syncTimerCard(timer);
+                    paused++;
+                }
+            });
+            showToast(paused > 0 ? `已暫停 ${paused} 組計時器` : '目前沒有運行中的計時器');
+        }
+
+        function toggleStartPause(id, event) {
+            if (event) event.stopPropagation();
+            initAudioContext();
+
+            const timer = timers.find(t => t.id === id);
+            if (!timer) return;
+
+            if (!isMultiSelectMode && activeTimerId !== id) {
+                activeTimerId = id;
+                selectedTimerIds.clear();
+                selectedTimerIds.add(id);
+                unitDigitBuffer = '';
+                renderAll();
+            }
+
+            if (timer.status === 'running') {
+                clearInterval(timer.intervalId);
+                timer.intervalId = null;
+                timer.status = 'paused';
+                syncTimerCard(timer);
+            } else if (timer.status === 'finished') {
+                resetTimer(id);
+            } else {
+                if (timer.remainingSeconds <= 0) {
+                    showToast('請先設定時間');
+                    return;
+                }
+                timer.status = 'running';
+                timer.endTime = Date.now() + timer.remainingSeconds * 1000;
+                timer.intervalId = setInterval(() => {
+                    const diff = timer.endTime - Date.now();
+                    if (diff <= 0) {
+                        timer.remainingSeconds = 0;
+                        finishTimer(timer);
+                    } else {
+                        timer.remainingSeconds = diff / 1000;
+                        updateTimerDigitOnly(timer);
+                    }
+                }, 100);
+                syncTimerCard(timer);
+            }
+        }
+
+        function resetTimer(id, event) {
+            if (event) event.stopPropagation();
+            const timer = timers.find(t => t.id === id);
+            if (!timer) return;
+
+            clearInterval(timer.intervalId);
+            timer.intervalId = null;
+            stopAlarm(timer);
+
+            timer.status = 'idle';
+            timer.remainingSeconds = timer.totalSeconds;
+            syncTimerCard(timer);
+        }
+
+        function finishTimer(timer) {
+            clearInterval(timer.intervalId);
+            timer.intervalId = null;
+            timer.status = 'finished';
+            timer.remainingSeconds = 0;
+
+            stopPreviewRingtone();
+            startAlarmForTimer(timer);
+            sendAppNotification(`${timer.name || '倒數計時器'} 時間到`, timer.note || '請返回 APP 停止響鈴');
+            syncTimerCard(timer);
+        }
+
+        function sendAppNotification(title, body) {
+            if (!('Notification' in window)) return;
+            if (Notification.permission === 'granted') {
+                try { new Notification(title, { body, tag: 'timer-alarm', renotify: true }); } catch (e) {}
+            } else if (Notification.permission === 'default') {
+                Notification.requestPermission().then(perm => {
+                    if (perm === 'granted') {
+                        try { new Notification(title, { body, tag: 'timer-alarm' }); } catch (e) {}
+                    }
+                }).catch(() => {});
+            }
+        }
+
+        function startAlarmForTimer(timer) {
+            stopAlarm(timer);
+            ensureKeepAliveAudio();
+            const custom = customRingtones.find(c => c.id === selectedRingtoneId);
+            if (custom) {
+                const audio = new Audio(custom.objectUrl);
+                audio.loop = true;
+                audio.playbackRate = 1.0;
+                timer.alarmAudioEl = audio;
+                attachAudioBoost(audio, {
+                    set audioSourceNode(v) { timer.alarmAudioSourceNode = v; },
+                    set gainNode(v) { timer.alarmGainNode = v; }
+                });
+                if (!isMuted) {
+                    audio.play().catch(() => {
+                        const fallbackTone = BUILTIN_RINGTONES.find(b => b.id === selectedRingtoneId) || BUILTIN_RINGTONES[0];
+                        playBuiltinTone(fallbackTone.id);
+                        timer.alarmIntervalId = setInterval(() => playBuiltinTone(fallbackTone.id), fallbackTone.intervalMs);
+                    });
+                }
+            } else {
+                const builtin = BUILTIN_RINGTONES.find(b => b.id === selectedRingtoneId) || BUILTIN_RINGTONES[0];
+                playBuiltinTone(builtin.id);
+                timer.alarmIntervalId = setInterval(() => {
+                    playBuiltinTone(builtin.id);
+                }, builtin.intervalMs);
+            }
+            updateMediaSession(true, timer.name || '鬧鐘響鈴');
+        }
+
+        function stopAlarm(timer) {
+            if (!timer) return;
+            if (timer.alarmIntervalId) {
+                clearInterval(timer.alarmIntervalId);
+                timer.alarmIntervalId = null;
+            }
+            if (timer.alarmAudioEl) {
+                timer.alarmAudioEl.pause();
+                timer.alarmAudioEl.currentTime = 0;
+                timer.alarmAudioEl = null;
+            }
+            if (timer.alarmAudioSourceNode) {
+                try { timer.alarmAudioSourceNode.disconnect(); } catch (e) {}
+                timer.alarmAudioSourceNode = null;
+            }
+            timer.alarmGainNode = null;
+            const stillRinging = timers.some(t => t.alarmAudioEl || t.alarmIntervalId) ||
+                                 clockAlarms.some(a => a.ringing || a.alarmAudioEl || a.alarmIntervalId);
+            if (!stillRinging) {
+                updateMediaSession(false, '多組倒數計時器 APP');
+            }
+        }
+
+        function ensureKeepAliveAudio() {
+            if (keepAliveAudioEl) {
+                keepAliveAudioEl.play().catch(() => {});
+                return;
+            }
+            const wavHeader = new Uint8Array([
+                82,73,70,70,36,0,0,0,87,65,86,69,102,109,116,32,16,0,0,0,1,0,1,0,
+                68,172,0,0,136,88,1,0,2,0,16,0,100,97,116,97,0,0,0,0
+            ]);
+            const blob = new Blob([wavHeader], { type: 'audio/wav' });
+            const url = URL.createObjectURL(blob);
+            const audio = new Audio(url);
+            audio.loop = true;
+            audio.volume = 0.01;
+            keepAliveAudioEl = audio;
+            audio.play().catch(() => {});
+            if (!keepAliveTimerId) {
+                keepAliveTimerId = setInterval(() => {
+                    if (audioCtx && audioCtx.state === 'suspended') {
+                        audioCtx.resume().catch(() => {});
+                    }
+                    if (keepAliveAudioEl && keepAliveAudioEl.paused) {
+                        keepAliveAudioEl.play().catch(() => {});
+                    }
+                }, 15000);
+            }
+        }
+
+        function updateMediaSession(isPlaying, title) {
+            if (!('mediaSession' in navigator)) return;
+            try {
+                navigator.mediaSession.metadata = new MediaMetadata({
+                    title: title || '多組倒數計時器 APP',
+                    artist: 'v2.05 背景鬧鐘守護',
+                    album: 'PWA 時鐘'
+                });
+                navigator.mediaSession.playbackState = isPlaying ? 'playing' : 'none';
+                navigator.mediaSession.setActionHandler('stop', () => {
+                    stopPreviewRingtone();
+                    timers.forEach(t => {
+                        if (t.status === 'finished') resetTimer(t.id);
+                    });
+                    clockAlarms.forEach(a => stopClockAlarmRing(a));
+                });
+            } catch (e) {}
+        }
+
+        function setupMobileShortcutAssets() {
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="512" height="256" viewBox="0 0 512 256"><rect width="512" height="256" rx="48" fill="#09090b"/><rect x="12" y="12" width="488" height="232" rx="40" fill="none" stroke="#10b981" stroke-width="8"/><circle cx="110" cy="128" r="54" fill="#10b981" fill-opacity="0.18" stroke="#34d399" stroke-width="8"/><path d="M110 92v38l26 16" stroke="#34d399" stroke-width="10" stroke-linecap="round" fill="none"/><text x="196" y="156" fill="#34d399" font-family="monospace" font-size="86" font-weight="700">2格鐘</text></svg>`;
+            const dataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+            const fav = document.getElementById('dynamic-favicon');
+            const apple = document.getElementById('dynamic-apple-icon');
+            const manifestLink = document.getElementById('dynamic-manifest');
+            if (fav) fav.href = dataUrl;
+            if (apple) apple.href = dataUrl;
+            if (manifestLink) {
+                const manifest = {
+                    name: '多組倒數計時器與鬧鐘 APP',
+                    short_name: '2格時鐘',
+                    start_url: './',
+                    display: 'standalone',
+                    background_color: '#09090b',
+                    theme_color: '#09090b',
+                    icons: [{ src: dataUrl, sizes: '512x256', type: 'image/svg+xml', purpose: 'any maskable' }]
+                };
+                const blob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+                manifestLink.href = URL.createObjectURL(blob);
+            }
+        }
+
+        function registerAppServiceWorker() {
+            if (!('serviceWorker' in navigator)) return;
+            const swCode = `
+                const CACHE_NAME = 'multi-timer-v205';
+                self.addEventListener('install', (e) => {
+                    self.skipWaiting();
+                    e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(['./']).catch(() => {})));
+                });
+                self.addEventListener('activate', (e) => {
+                    e.waitUntil(self.clients.claim());
+                });
+                self.addEventListener('fetch', (e) => {
+                    if (e.request.method !== 'GET') return;
+                    e.respondWith(fetch(e.request).catch(() => caches.match(e.request)));
+                });
+            `;
+            const blob = new Blob([swCode], { type: 'application/javascript' });
+            const swUrl = URL.createObjectURL(blob);
+            navigator.serviceWorker.register(swUrl).catch(() => {});
+        }
+
+        function updateLiveClock() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = pad2(now.getMonth() + 1);
+            const day = pad2(now.getDate());
+            const week = WEEKDAY_LABELS[now.getDay()];
+            const hours = pad2(now.getHours());
+            const minutes = pad2(now.getMinutes());
+            const seconds = pad2(now.getSeconds());
+
+            const dateEl = document.getElementById('live-date-display');
+            const clockEl = document.getElementById('live-clock-display');
+            const tileHmEl = document.getElementById('mobile-tile-hm');
+            const tileStatusEl = document.getElementById('mobile-tile-status');
+            if (dateEl) dateEl.textContent = `${year}/${month}/${day} (${week})`;
+            if (clockEl) clockEl.textContent = `${hours}:${minutes}:${seconds}`;
+            if (tileHmEl) tileHmEl.textContent = `${hours}:${minutes}`;
+            if (tileStatusEl) {
+                const ringingCount = timers.filter(t => t.status === 'finished').length + clockAlarms.filter(a => a.ringing).length;
+                const runningCount = timers.filter(t => t.status === 'running').length;
+                tileStatusEl.textContent = ringingCount > 0 ? `響鈴中 (${ringingCount})` : runningCount > 0 ? `倒數中 (${runningCount})` : '背景守護待命';
+            }
+
+            checkClockAlarms(now);
+        }
+
+        function renderAll() {
+            renderHeaderState();
+            renderTimersList();
+            syncControlPanel();
+            renderSavedPresets();
+            renderRingtoneOptions();
+            renderClockAlarms();
+        }
+
+        function renderHeaderState() {
+            const countEl = document.getElementById('timer-count');
+            const addBtn = document.getElementById('add-timer-btn');
+            const panelAddBtn = document.getElementById('panel-add-alarm-btn');
+            const multiBtn = document.getElementById('multi-select-btn');
+            const selectAllBtn = document.getElementById('select-all-btn');
+            const summaryEl = document.getElementById('selection-summary');
+
+            const isMaxReached = timers.length >= MAX_TIMERS;
+            if (countEl) countEl.textContent = `${timers.length}/${MAX_TIMERS}`;
+            if (addBtn) addBtn.disabled = isMaxReached;
+            if (panelAddBtn) panelAddBtn.disabled = isMaxReached;
+
+            if (multiBtn) {
+                multiBtn.classList.toggle('bg-blue-600/25', isMultiSelectMode);
+                multiBtn.classList.toggle('border-blue-500', isMultiSelectMode);
+                multiBtn.classList.toggle('text-blue-300', isMultiSelectMode);
+            }
+
+            const allSelected = timers.length > 0 && timers.every(t => selectedTimerIds.has(t.id));
+            if (selectAllBtn) {
+                selectAllBtn.textContent = allSelected ? '取消全選' : '全選';
+                selectAllBtn.classList.toggle('bg-blue-600/25', allSelected);
+                selectAllBtn.classList.toggle('border-blue-500', allSelected);
+                selectAllBtn.classList.toggle('text-blue-300', allSelected);
+            }
+
+            if (summaryEl) {
+                const selectedCount = getSelectedTimers().length;
+                summaryEl.textContent = selectedCount > 1
+                    ? `已選取 ${selectedCount} 組計時器（時間與備註將同步設定）`
+                    : '點擊卡片選取，或用「多選 / 全選」同時設定';
+            }
+        }
+
+        function renderTimersList() {
+            const listEl = document.getElementById('timers-list');
+            if (!listEl) return;
+
+            listEl.innerHTML = timers.map((timer, idx) => {
+                timer.name = timer.name || `計時 ${idx + 1}`;
+                const isSelected = selectedTimerIds.has(timer.id);
+                const isActive = timer.id === activeTimerId;
+                const badgeText = formatDaysBadge(timer.remainingSeconds);
+
+                return `
+                    <div id="timer-card-${timer.id}"
+                         onclick="selectTimer(${timer.id})"
+                         class="relative rounded-xl border p-3 transition-all cursor-pointer ${
+                             timer.status === 'finished' ? 'alarm-active' :
+                             isSelected ? 'bg-zinc-900 border-blue-500 ring-1 ring-blue-500/40' :
+                             'bg-zinc-900/75 border-zinc-800 hover:border-zinc-700'
+                         }">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <div class="flex items-center gap-1.5 min-w-0">
+                                <input type="checkbox"
+                                       ${isSelected ? 'checked' : ''}
+                                       onclick="toggleCardSelection(${timer.id}, event)"
+                                       aria-label="選取${escapeHtml(timer.name)}"
+                                       class="w-4 h-4 rounded accent-blue-500 cursor-pointer shrink-0" />
+                                <input type="text"
+                                       value="${escapeHtml(timer.name)}"
+                                       maxlength="16"
+                                       onclick="event.stopPropagation()"
+                                       onchange="renameTimer(${timer.id}, this.value)"
+                                       class="bg-transparent text-xs font-bold ${isActive ? 'text-blue-400' : 'text-zinc-200'} focus:outline-none focus:bg-zinc-950 px-1 py-0.5 rounded w-24 sm:w-28 truncate" />
+                                <span id="timer-days-badge-${timer.id}" class="${badgeText ? '' : 'hidden '}text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-950 text-emerald-300 border border-emerald-800/60 shrink-0">${badgeText}</span>
+                            </div>
+                            <button type="button"
+                                    onclick="deleteTimer(${timer.id}, event)"
+                                    title="刪除此計時器"
+                                    class="p-1 rounded-md text-zinc-500 hover:text-red-400 hover:bg-zinc-800 transition-colors shrink-0">
+                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                                </svg>
+                            </button>
+                        </div>
+
+                        <div id="timer-digits-${timer.id}"
+                             class="font-mono text-2xl sm:text-3xl font-bold tabular-nums tracking-tight text-center py-1 ${
+                                 timer.status === 'finished' ? 'text-red-300' :
+                                 timer.status === 'running' ? 'text-emerald-400' :
+                                 timer.status === 'paused' ? 'text-amber-400' : 'text-zinc-100'
+                             }">
+                            ${formatHMS(timer.remainingSeconds)}
+                        </div>
+
+                        <div class="mt-1.5 flex items-center gap-1.5">
+                            <input id="card-note-${timer.id}"
+                                   type="text"
+                                   value="${escapeHtml(timer.note || '')}"
+                                   maxlength="24"
+                                   placeholder="備註..."
+                                   onclick="event.stopPropagation()"
+                                   oninput="updateTimerNote(${timer.id}, this.value)"
+                                   class="flex-1 min-w-0 bg-zinc-950/80 border border-zinc-800/80 focus:border-blue-500 focus:outline-none rounded-lg px-2 py-1 text-[11px] text-zinc-300 placeholder-zinc-600" />
+                            <button type="button"
+                                    id="timer-toggle-btn-${timer.id}"
+                                    onclick="toggleStartPause(${timer.id}, event)"
+                                    class="px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0 transition-colors ${
+                                        timer.status === 'running'
+                                            ? 'bg-amber-600 hover:bg-amber-500 text-white'
+                                            : timer.status === 'finished'
+                                                ? 'bg-red-600 hover:bg-red-500 text-white'
+                                                : 'bg-blue-600 hover:bg-blue-500 text-white'
+                                    }">
+                                ${timer.status === 'running' ? '暫停' : timer.status === 'finished' ? '停止' : '開始'}
+                            </button>
+                            <button type="button"
+                                    onclick="resetTimer(${timer.id}, event)"
+                                    class="px-2 py-1 rounded-lg text-xs font-semibold bg-zinc-800 hover:bg-zinc-700 text-zinc-300 shrink-0 transition-colors">
+                                重設
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        async function openInstallShortcutHint() {
+            ensureKeepAliveAudio();
+            initAudioContext();
+            if ('Notification' in window && Notification.permission === 'default') {
+                Notification.requestPermission().catch(() => {});
+            }
+            if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone) {
+                showToast('目前已在獨立 APP 模式運行（背景守護已啟用）');
+                return;
+            }
+            if (deferredInstallPrompt) {
+                deferredInstallPrompt.prompt();
+                await deferredInstallPrompt.userChoice.catch(() => {});
+                deferredInstallPrompt = null;
+                return;
+            }
+            showToast('手機瀏覽器選單點「加入主畫面」即可安裝為 APP（2 格時鐘圖示）');
+        }
+
+        function updateTimerDigitOnly(timer) {
+            const digitsEl = document.getElementById(`timer-digits-${timer.id}`);
+            const badgeEl = document.getElementById(`timer-days-badge-${timer.id}`);
+            if (digitsEl) digitsEl.textContent = formatHMS(timer.remainingSeconds);
+            if (badgeEl) {
+                const badgeText = formatDaysBadge(timer.remainingSeconds);
+                if (badgeText) {
+                    badgeEl.textContent = badgeText;
+                    badgeEl.classList.remove('hidden');
+                } else {
+                    badgeEl.classList.add('hidden');
+                }
+            }
+        }
+
+        function syncTimerCard(timer) {
+            const cardEl = document.getElementById(`timer-card-${timer.id}`);
+            if (!cardEl) {
+                renderTimersList();
+                return;
+            }
+            updateTimerDigitOnly(timer);
+
+            const isSelected = selectedTimerIds.has(timer.id);
+            cardEl.className = `relative rounded-xl border p-3 transition-all cursor-pointer ${
+                timer.status === 'finished' ? 'alarm-active' :
+                isSelected ? 'bg-zinc-900 border-blue-500 ring-1 ring-blue-500/40' :
+                'bg-zinc-900/75 border-zinc-800 hover:border-zinc-700'
+            }`;
+
+            const digitsEl = document.getElementById(`timer-digits-${timer.id}`);
+            if (digitsEl) {
+                digitsEl.className = `font-mono text-2xl sm:text-3xl font-bold tabular-nums tracking-tight text-center py-1 ${
+                    timer.status === 'finished' ? 'text-red-300' :
+                    timer.status === 'running' ? 'text-emerald-400' :
+                    timer.status === 'paused' ? 'text-amber-400' : 'text-zinc-100'
+                }`;
+            }
+
+            const toggleBtn = document.getElementById(`timer-toggle-btn-${timer.id}`);
+            if (toggleBtn) {
+                toggleBtn.textContent = timer.status === 'running' ? '暫停' : timer.status === 'finished' ? '停止' : '開始';
+                toggleBtn.className = `px-2.5 py-1 rounded-lg text-xs font-semibold shrink-0 transition-colors ${
+                    timer.status === 'running'
+                        ? 'bg-amber-600 hover:bg-amber-500 text-white'
+                        : timer.status === 'finished'
+                            ? 'bg-red-600 hover:bg-red-500 text-white'
+                            : 'bg-blue-600 hover:bg-blue-500 text-white'
+                }`;
+            }
+        }
+
+        function syncControlPanel() {
+            const primary = getActiveTimer();
+            if (!primary) return;
+
+            const targetNameEl = document.getElementById('active-target-name');
+            if (targetNameEl) {
+                const selectedCount = getSelectedTimers().length;
+                targetNameEl.textContent = selectedCount > 1
+                    ? `${primary.name} 等 ${selectedCount} 組`
+                    : primary.name;
+            }
+
+            const valDays = document.getElementById('unit-val-days');
+            const valHours = document.getElementById('unit-val-hours');
+            const valMinutes = document.getElementById('unit-val-minutes');
+            const valSeconds = document.getElementById('unit-val-seconds');
+
+            if (valDays) valDays.textContent = String(primary.setD);
+            if (valHours) valHours.textContent = pad2(primary.setH);
+            if (valMinutes) valMinutes.textContent = pad2(primary.setM);
+            if (valSeconds) valSeconds.textContent = pad2(primary.setS);
+
+            UNIT_ORDER.forEach(unit => {
+                const box = document.getElementById(`unit-box-${unit}`);
+                if (!box) return;
+                const isCurrent = unit === activeUnitField;
+                box.classList.toggle('border-blue-500', isCurrent);
+                box.classList.toggle('ring-2', isCurrent);
+                box.classList.toggle('ring-blue-500/25', isCurrent);
+                box.classList.toggle('border-zinc-800', !isCurrent);
+            });
+
+            const noteInput = document.getElementById('active-note-input');
+            if (noteInput && document.activeElement !== noteInput) {
+                noteInput.value = primary.note || '';
+            }
+        }
+
+        window.onload = function() {
+            setupMobileShortcutAssets();
+            registerAppServiceWorker();
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                deferredInstallPrompt = e;
+                const installBtn = document.getElementById('install-app-btn');
+                if (installBtn) installBtn.classList.add('ring-2', 'ring-emerald-400/60');
+            });
+            window.addEventListener('appinstalled', () => {
+                deferredInstallPrompt = null;
+                const installBtn = document.getElementById('install-app-btn');
+                if (installBtn) installBtn.textContent = '已安裝 APP';
+                showToast('已成功安裝為 APP');
+            });
+            updateLiveClock();
+            setInterval(updateLiveClock, 1000);
+            document.addEventListener('visibilitychange', () => {
+                if (audioCtx && audioCtx.state === 'suspended') {
+                    audioCtx.resume().catch(() => {});
+                }
+                const hasActive = timers.some(t => t.status === 'running' || t.status === 'finished') || clockAlarms.some(a => a.ringing);
+                if (hasActive) {
+                    ensureKeepAliveAudio();
+                    timers.forEach(t => {
+                        if (t.status === 'finished' && t.alarmAudioEl && t.alarmAudioEl.paused && !isMuted) {
+                            t.alarmAudioEl.play().catch(() => {});
+                        }
+                    });
+                    clockAlarms.forEach(a => {
+                        if (a.ringing && a.alarmAudioEl && a.alarmAudioEl.paused && !isMuted) {
+                            a.alarmAudioEl.play().catch(() => {});
+                        }
+                    });
+                }
+                updateLiveClock();
+            });
+            loadRingtoneVolume();
+            loadSavedPresets();
+            loadClockAlarms();
+            loadCustomRingtonesFromDB();
+            const first = createTimer(5, '');
+            timers.push(first);
+            activeTimerId = first.id;
+            selectedTimerIds.clear();
+            selectedTimerIds.add(first.id);
+            activeUnitField = 'minutes';
+            unitDigitBuffer = '';
+            renderAll();
+        };
+    </script>
+</body>
+</html>
