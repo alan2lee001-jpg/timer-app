@@ -1,31 +1,30 @@
-const CACHE_NAME = 'timer-app-v4';
+const CACHE_NAME = 'timer-app-v205';
 const ASSETS = [
-  '/timer-app/',
-  '/timer-app/index.html',
-  '/timer-app/manifest.json',
-  '/timer-app/sw.js',
-  '/timer-app/icon-512.png',
-  '/timer-app/%E9%9B%99%E6%88%AA%E9%BE%8D.MP3'
+  './',
+  './index.html',
+  './manifest.json',
+  './icon-512.png',
+  './雙截龍.MP3'
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS))
-  );
   self.skipWaiting();
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(ASSETS).catch(() => {}))
+  );
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
   event.respondWith(
-    caches.match(event.request).then((cached) => cached || fetch(event.request))
+    fetch(event.request).catch(() => caches.match(event.request))
   );
 });
