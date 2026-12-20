@@ -2,55 +2,55 @@ name: Build Android APK
 
 on:
   workflow_dispatch:
-      push:
-          branches:
-                - main
+  push:
+    branches:
+      - main
+
 jobs:
   build-apk:
-      runs-on: ubuntu-latest
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
 
-steps:
-  - name: Checkout repository
-    uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
 
-  - name: Setup Node.js
-    uses: actions/setup-node@v4
-    with:
-      node-version: '20'
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
 
-  - name: Setup Java 17
-    uses: actions/setup-java@v4
-    with:
-      distribution: 'temurin'
-      java-version: '17'
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
-  - name: Setup Android SDK
-    uses: android-actions/setup-android@v3
+      - name: Prepare web assets
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
+          [ -f manifest.json ] && cp manifest.json www/manifest.json || true
+          [ -f sw.js ] && cp sw.js www/sw.js || true
+          [ -f icon-512.png ] && cp icon-512.png www/icon-512.png || true
+          [ -f "雙截棍.MP3" ] && cp "雙截棍.MP3" www/ || true
 
-  - name: Prepare web assets
-    run: |
-      mkdir -p www
-      cp index.html www/index.html
-      [ -f manifest.json ] && cp manifest.json www/manifest.json || true
-      [ -f sw.js ] && cp sw.js www/sw.js || true
-      [ -f icon-512.png ] && cp icon-512.png www/icon-512.png || true
-      [ -f "雙截龍.MP3" ] && cp "雙截龍.MP3" www/ || true
+      - name: Init Capacitor and Android project
+        run: |
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "多組倒數計時器 APP" "tw.com.multitimer.app" --web-dir www
+          npx cap add android
+          npx cap sync android
 
-  - name: Init Capacitor and Android project
-    run: |
-      npm init -y
-      npm install @capacitor/core @capacitor/cli @capacitor/android
-      npx cap init "多組倒數計時器 APP" "tw.com.multitimer.app" --web-dir www
-      npx cap add android
-      npx cap sync android
+      - name: Build Debug APK
+        run: |
+          cd android
+          ./gradlew assembleDebug
 
-  - name: Build Debug APK
-    run: |
-      cd android
-      ./gradlew assembleDebug
-
-  - name: Upload APK artifact
-    uses: actions/upload-artifact@v4
-    with:
-      name: timer-app-debug-apk
-      path: android/app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: timer-app-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
