@@ -1,21 +1,23 @@
 {
-  "name": "多組計時器",
-  "short_name": "計時器",
-  "start_url": "/timer-app/",
-  "scope": "/timer-app/",
+  "name": "多組倒數計時器與鬧鐘 APP",
+  "short_name": "2格時鐘",
+  "description": "多組倒數計時器與指定時間鬧鐘 APP，支援背景續播守護與雙截龍配樂。",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#0f172a",
-  "theme_color": "#0f172a",
+  "orientation": "portrait-primary",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
   "icons": [
     {
-      "src": "/timer-app/icon-512.png",
-      "sizes": "192x192",
-      "type": "image/png"
-    },
-    {
-      "src": "/timer-app/icon-512.png",
+      "src": "./icon-512.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
     }
   ]
 }
+  event.respondWith(
+    fetch(event.request).catch(() => caches.match(event.request))
+  );
+});
