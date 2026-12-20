@@ -1,8 +1,13 @@
 name: Build Android APK
 
-on: workflow_dispatch: push: branches: - main
-
-jobs: build-apk: runs-on: ubuntu-latest
+on:
+  workflow_dispatch:
+      push:
+          branches:
+                - main
+jobs:
+  build-apk:
+      runs-on: ubuntu-latest
 
 steps:
   - name: Checkout repository
@@ -44,11 +49,6 @@ steps:
       cd android
       ./gradlew assembleDebug
 
-  - name: Upload APK artifact
-    uses: actions/upload-artifact@v4
-    with:
-      name: timer-app-debug-apk
-      path: android/app/build/outputs/apk/debug/app-debug.apk
   - name: Upload APK artifact
     uses: actions/upload-artifact@v4
     with:
