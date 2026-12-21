@@ -61,7 +61,3 @@ public class AlarmPlugin extends Plugin {
         }
     }
 }
-```[cite: 11]
-
-### 最後一步：修改 `MainActivity.java`
-點開清單裡的 `MainActivity.java` 按鉛筆編輯，在 `onCreate` 裡加上 `registerPlugin(AlarmPlugin.class);` 後提交；完成後回到 **Actions** 等 `Build Android APK` 轉綠勾勾，再下載 `app-debug.apk` 安裝實測[cite: 11]。
