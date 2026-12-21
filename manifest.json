@@ -1,0 +1,23 @@
+{
+  "name": "多組倒數計時器與鬧鐘 APP",
+  "short_name": "2格時鐘",
+  "description": "多組倒數計時器與指定時間鬧鐘 APP，支援背景續播守護與雙截龍配樂。",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#09090b",
+  "theme_color": "#09090b",
+  "icons": [
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
+  event.respondWith(
+    fetch(event.request).catch(() => caches.match(event.request))
+  );
+});
