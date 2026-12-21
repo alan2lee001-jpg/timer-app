@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">多組時鐘鬧鐘</string>
+    <string name="title_activity_main">多組時鐘鬧鐘</string>
+    <string name="package_name">com.chang.multitimer</string>
+    <string name="custom_url_scheme">com.chang.multitimer</string>
+</resources>
