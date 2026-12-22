@@ -1,6 +1,9 @@
 name: Build Android APK
 
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
 
 jobs:
   build:
@@ -33,20 +36,19 @@ jobs:
 
       - run: npx cap sync android
 
-  - name: Copy alarm sound to Android res/raw
-  run: |
-        mkdir -p android/app/src/main/res/raw
-    if [ -f "doubledragon.mp3" ]; then
-      cp "doubledragon.mp3" "android/app/src/main/res/raw/doubledragon.mp3"
-    elif [ -f "雙截龍.MP3" ]; then
-      cp "雙截龍.MP3" "android/app/src/main/res/raw/doubledragon.mp3"
-    else
-      echo "Missing doubledragon.mp3 or 雙截龍.MP3"
-      exit 1
-    fi
+      - name: Copy alarm sound to Android res/raw
+        run: |
+          mkdir -p android/app/src/main/res/raw
+          if [ -f "doubledragon.mp3" ]; then
+            cp "doubledragon.mp3" "android/app/src/main/res/raw/doubledragon.mp3"
+          elif [ -f "雙截龍.MP3" ]; then
+            cp "雙截龍.MP3" "android/app/src/main/res/raw/doubledragon.mp3"
+          else
+            echo "Missing doubledragon.mp3 or 雙截龍.MP3"
+            exit 1
+          fi
 
-      
-    - run: cd android && chmod +x gradlew && ./gradlew assembleDebug --stacktrace
+      - run: cd android && chmod +x gradlew && ./gradlew assembleDebug --stacktrace
 
       - uses: actions/upload-artifact@v4
         with:
