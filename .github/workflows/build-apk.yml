@@ -26,12 +26,11 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/build.gradle', 'android/app/build.gradle') }}
           restore-keys: |
             gradle-${{ runner.os }}-
-
-      - run: npm install
-          - run: "npx -y tailwindcss@3 --content ./www/index.html -o ./www/tailwind.css"
-
-
-      - run: npx cap sync android
+  - run: npm install
+  - name: Build Tailwind CSS
+    run: |
+      npx -y tailwindcss@3 --content ./www/index.html -o ./www/tailwind.css
+  - run: npx cap sync android
 
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug --stacktrace
 
