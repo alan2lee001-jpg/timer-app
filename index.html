@@ -1974,17 +1974,64 @@
             syncTimerCard(timer);
         }
 
-        function sendAppNotification(title, body) {
-            if (!('Notification' in window)) return;
-            if (Notification.permission === 'granted') {
-                try { new Notification(title, { body, tag: 'timer-alarm', renotify: true }); } catch (e) {}
-            } else if (Notification.permission === 'default') {
-                Notification.requestPermission().then(perm => {
-                    if (perm === 'granted') {
-                        try { new Notification(title, { body, tag: 'timer-alarm' }); } catch (e) {}
-                    }
-                }).catch(() => {});
-            }
+const ALARM_CHANNEL_ID = 'timer_alarm_v3';
+let alarmChannelReady = false;
+
+async function ensureAlarmChannel(LocalNotifications) {
+  if (!LocalNotifications?.createChannel) return false;
+  if (alarmChannelReady) return true;
+  await LocalNotifications.createChannel({
+    id: ALARM_CHANNEL_ID,
+    name: '倒數鬧鐘音效',
+    description: '計時器到期時播放雙截龍音效',
+    importance: 5,
+    sound: 'doubledragon.mp3',
+    vibration: true,
+    visibility: 1
+  });
+  alarmChannelReady = true;
+  return true;
+}
+
+async function sendAppNotification(title, body) {
+  const LocalNotifications = window.Capacitor?.Plugins?.LocalNotifications;
+  if (LocalNotifications?.schedule) {
+    try {
+      if (LocalNotifications.checkPermissions && LocalNotifications.requestPermissions) {
+        const perm = await LocalNotifications.checkPermissions();
+        if (perm.display !== 'granted') {
+          const req = await LocalNotifications.requestPermissions();
+          if (req.display !== 'granted') return;
+        }
+      }
+      await ensureAlarmChannel(LocalNotifications);
+      await LocalNotifications.schedule({
+        notifications: [
+          {
+            id: Math.floor(Date.now() % 2147483647),
+            title,
+            body,
+            channelId: ALARM_CHANNEL_ID,
+            schedule: { allowWhileIdle: true }
+          }
+        ]
+      });
+      return;
+    } catch (e) {}
+  }
+
+  if (!('Notification' in window)) return;
+  if (Notification.permission === 'granted') {
+    try { new Notification(title, { body, tag: 'timer-alarm', renotify: true }); } catch (e) {}
+  } else if (Notification.permission === 'default') {
+    Notification.requestPermission().then(perm => {
+      if (perm === 'granted') {
+        try { new Notification(title, { body, tag: 'timer-alarm' }); } catch (e) {}
+      }
+    }).catch(() => {});
+  }
+}
+
         }
 
         function startAlarmForTimer(timer) {
