@@ -28,7 +28,7 @@ jobs:
             gradle-${{ runner.os }}-
 
       - run: npm install
-          - run: npx -y tailwindcss@3 --content ./www/index.html -o ./www/tailwind.css
+          - run: "npx -y tailwindcss@3 --content ./www/index.html -o ./www/tailwind.css"
 
 
       - run: npx cap sync android
